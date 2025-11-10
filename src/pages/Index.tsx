@@ -8,10 +8,12 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface Instance {
-  instance: {
-    instanceName: string;
-    status?: string;
-  };
+  id: string;
+  name: string;
+  connectionStatus: string;
+  number?: string;
+  profileName?: string;
+  profilePicUrl?: string;
 }
 
 const Index = () => {
@@ -189,7 +191,7 @@ const Index = () => {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {instances.map((instance) => (
               <InstanceCard
-                key={instance.instance.instanceName}
+                key={instance.id}
                 instance={instance}
                 onConnect={handleConnect}
                 onDisconnect={handleDisconnect}

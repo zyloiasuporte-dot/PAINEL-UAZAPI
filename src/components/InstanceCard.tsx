@@ -5,10 +5,12 @@ import { Wifi, WifiOff, QrCode, Trash2, Loader2 } from "lucide-react";
 import { useState } from "react";
 
 interface Instance {
-  instance: {
-    instanceName: string;
-    status?: string;
-  };
+  id: string;
+  name: string;
+  connectionStatus: string;
+  number?: string;
+  profileName?: string;
+  profilePicUrl?: string;
 }
 
 interface InstanceCardProps {
@@ -21,8 +23,8 @@ interface InstanceCardProps {
 
 export const InstanceCard = ({ instance, onConnect, onDisconnect, onDelete, onShowQR }: InstanceCardProps) => {
   const [isLoading, setIsLoading] = useState(false);
-  const instanceName = instance.instance.instanceName;
-  const status = instance.instance.status || 'close';
+  const instanceName = instance.name;
+  const status = instance.connectionStatus;
   const isConnected = status === 'open';
 
   const handleConnect = async () => {

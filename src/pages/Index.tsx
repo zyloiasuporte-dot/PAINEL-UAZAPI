@@ -6,7 +6,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { InstanceCard } from "@/components/InstanceCard";
 import { CreateInstanceDialog } from "@/components/CreateInstanceDialog";
 import { QRCodeDialog } from "@/components/QRCodeDialog";
-import { Loader2, RefreshCw, LogOut } from "lucide-react";
+import { Loader2, RefreshCw, LogOut, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -230,6 +230,12 @@ const Index = () => {
               <Badge variant={userRole === 'admin' ? 'default' : 'secondary'}>
                 {userRole === 'admin' ? 'Administrador' : 'Cliente'}
               </Badge>
+            )}
+            {userRole === 'admin' && (
+              <Button variant="default" onClick={() => navigate('/admin')}>
+                <Shield className="w-4 h-4 mr-2" />
+                Painel Admin
+              </Button>
             )}
             <Button variant="outline" onClick={handleLogout}>
               <LogOut className="w-4 h-4 mr-2" />

@@ -1,11 +1,14 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import type { Session, User } from "@supabase/supabase-js";
 import { InstanceCard } from "@/components/InstanceCard";
 import { CreateInstanceDialog } from "@/components/CreateInstanceDialog";
 import { QRCodeDialog } from "@/components/QRCodeDialog";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 interface Instance {
   id: string;
@@ -17,20 +20,78 @@ interface Instance {
 }
 
 const Index = () => {
+  const navigate = useNavigate();
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [instances, setInstances] = useState<Instance[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [qrCodeDialog, setQrCodeDialog] = useState({ open: false, qrCode: null as string | null, instanceName: "" });
 
+  useEffect(() => {
+    // Set up auth state listener
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        setSession(session);
+        setUser(session?.user ?? null);
+        
+        if (!session) {
+          navigate("/auth");
+        }
+      }
+    );
+
+    // Check for existing session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+      
+      if (!session) {
+        navigate("/auth");
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [navigate]);
+
+  useEffect(() => {
+    if (user) {
+      fetchUserRole();
+      fetchInstances();
+    }
+  }, [user]);
+
+  const fetchUserRole = async () => {
+    if (!user) return;
+    
+    try {
+      const { data, error } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', user.id)
+        .single();
+
+      if (error) throw error;
+      setUserRole(data?.role || null);
+    } catch (error) {
+      console.error('Error fetching user role:', error);
+    }
+  };
+
   const fetchInstances = async () => {
+    if (!user) return;
+    
     setIsLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke('evolution-api', {
-        body: { action: 'list' }
+        body: { 
+          action: 'list',
+          userId: user.id
+        }
       });
 
       if (error) throw error;
 
-      console.log('Instances fetched:', data);
       setInstances(data || []);
     } catch (error) {
       console.error('Error fetching instances:', error);
@@ -40,23 +101,20 @@ const Index = () => {
     }
   };
 
-  useEffect(() => {
-    fetchInstances();
-  }, []);
-
   const handleCreateInstance = async (name: string) => {
+    if (!user) return;
+    
     try {
       const { data, error } = await supabase.functions.invoke('evolution-api', {
         body: { 
           action: 'create',
           instanceName: name,
+          userId: user.id,
           qrcode: true
         }
       });
 
       if (error) throw error;
-
-      console.log('Instance created:', data);
       
       if (data.qrcode?.base64) {
         setQrCodeDialog({
@@ -146,16 +204,38 @@ const Index = () => {
     await handleConnect(instanceName);
   };
 
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate("/auth");
+  };
+
+  if (!user) {
+    return null;
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-foreground mb-2">
-            Painel Evolution API
-          </h1>
-          <p className="text-muted-foreground">
-            Gerencie suas instâncias WhatsApp
-          </p>
+        <div className="mb-8 flex items-center justify-between">
+          <div>
+            <h1 className="text-4xl font-bold text-foreground mb-2">
+              Painel Evolution API
+            </h1>
+            <p className="text-muted-foreground">
+              Gerencie suas instâncias WhatsApp
+            </p>
+          </div>
+          <div className="flex items-center gap-4">
+            {userRole && (
+              <Badge variant={userRole === 'admin' ? 'default' : 'secondary'}>
+                {userRole === 'admin' ? 'Administrador' : 'Cliente'}
+              </Badge>
+            )}
+            <Button variant="outline" onClick={handleLogout}>
+              <LogOut className="w-4 h-4 mr-2" />
+              Sair
+            </Button>
+          </div>
         </div>
 
         <div className="flex items-center justify-between mb-6">

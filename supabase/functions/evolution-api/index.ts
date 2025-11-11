@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -11,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { action, instanceName, qrcode } = await req.json();
+    const { action, instanceName, qrcode, userId } = await req.json();
     const apiKey = Deno.env.get('EVOLUTION_API_KEY');
     const apiUrl = Deno.env.get('EVOLUTION_API_URL');
 
@@ -19,25 +20,85 @@ serve(async (req) => {
       throw new Error('Evolution API credentials not configured');
     }
 
-    console.log('Evolution API Request:', { action, instanceName, apiUrl });
+    // Initialize Supabase client
+    const supabaseClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    );
+
+    console.log('Evolution API Request:', { action, instanceName, userId, apiUrl });
 
     const headers = {
       'apikey': apiKey,
       'Content-Type': 'application/json',
     };
 
+    // Get user role if userId is provided
+    let userRole = null;
+    if (userId) {
+      const { data: roleData } = await supabaseClient
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId)
+        .single();
+      
+      userRole = roleData?.role;
+      console.log(`User role: ${userRole}`);
+    }
+
     let response;
 
     switch (action) {
       case 'list':
-        // Fetch all instances
+        // Fetch all instances from Evolution API
         response = await fetch(`${apiUrl}/instance/fetchInstances`, {
           method: 'GET',
           headers,
         });
+        
+        if (response.ok) {
+          const allInstances = await response.json();
+          
+          // If user is admin, return all instances
+          if (userRole === 'admin') {
+            return new Response(JSON.stringify(allInstances), {
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            });
+          }
+          
+          // For clients, filter only their instances
+          if (userId) {
+            const { data: userInstances } = await supabaseClient
+              .from('instances')
+              .select('instance_name')
+              .eq('user_id', userId);
+            
+            const userInstanceNames = new Set(userInstances?.map(i => i.instance_name) || []);
+            const filteredInstances = allInstances.filter((instance: any) => 
+              userInstanceNames.has(instance.name)
+            );
+            
+            return new Response(JSON.stringify(filteredInstances), {
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            });
+          }
+          
+          // No userId, return empty array
+          return new Response(JSON.stringify([]), {
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
         break;
 
       case 'create':
+        // Check if userId is provided
+        if (!userId) {
+          return new Response(
+            JSON.stringify({ error: 'User ID is required' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+        
         // Create new instance
         response = await fetch(`${apiUrl}/instance/create`, {
           method: 'POST',
@@ -48,6 +109,23 @@ serve(async (req) => {
             integration: "WHATSAPP-BAILEYS"
           }),
         });
+        
+        // If instance created successfully, save to database
+        if (response.ok) {
+          const instanceData = await response.json();
+          
+          await supabaseClient
+            .from('instances')
+            .insert({
+              user_id: userId,
+              instance_name: instanceName,
+            });
+          
+          return new Response(JSON.stringify(instanceData), {
+            status: response.status,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
         break;
 
       case 'connect':
@@ -75,11 +153,35 @@ serve(async (req) => {
         break;
 
       case 'delete':
+        // Check if user owns this instance or is admin
+        if (userId && userRole !== 'admin') {
+          const { data: instanceData } = await supabaseClient
+            .from('instances')
+            .select('user_id')
+            .eq('instance_name', instanceName)
+            .single();
+          
+          if (!instanceData || instanceData.user_id !== userId) {
+            return new Response(
+              JSON.stringify({ error: 'Unauthorized' }),
+              { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            );
+          }
+        }
+        
         // Delete instance
         response = await fetch(`${apiUrl}/instance/delete/${instanceName}`, {
           method: 'DELETE',
           headers,
         });
+        
+        // Delete from database
+        if (response.ok) {
+          await supabaseClient
+            .from('instances')
+            .delete()
+            .eq('instance_name', instanceName);
+        }
         break;
 
       default:

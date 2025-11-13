@@ -65,16 +65,16 @@ const Index = () => {
     if (!user) return;
     
     try {
-      const { data, error } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', user.id)
-        .single();
+      const { data: isAdmin, error } = await supabase.rpc('has_role', {
+        _user_id: user.id,
+        _role: 'admin'
+      });
 
       if (error) throw error;
-      setUserRole(data?.role || null);
+      setUserRole(isAdmin ? 'admin' : 'client');
     } catch (error) {
       console.error('Error fetching user role:', error);
+      setUserRole('client');
     }
   };
 

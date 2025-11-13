@@ -99,7 +99,7 @@ const Auth = () => {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <img src={logo} alt="Logo" className="h-28 md:h-32 object-contain" />
+            <img src={logo} alt="Logo" className="h-36 md:h-44 object-contain" />
           </div>
           <CardDescription>Entre ou crie sua conta</CardDescription>
         </CardHeader>

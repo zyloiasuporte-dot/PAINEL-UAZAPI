@@ -44,30 +44,45 @@ export default function Admin() {
   const { toast } = useToast();
 
   useEffect(() => {
-    checkAdminAccess();
-  }, []);
+    // Set up auth state listener FIRST
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (!session) {
+          navigate("/auth");
+          return;
+        }
+        
+        // Verify admin access when session changes
+        await verifyAdminAndLoad(session.user.id);
+      }
+    );
 
-  const checkAdminAccess = async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      
+    // THEN check for existing session
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) {
         navigate("/auth");
         return;
       }
+      
+      await verifyAdminAndLoad(session.user.id);
+    });
 
-      const { data: roleData, error: roleError } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", session.user.id)
-        .eq("role", "admin")
-        .maybeSingle();
+    return () => subscription.unsubscribe();
+  }, [navigate]);
 
-      if (roleError) {
-        console.error("Error fetching role:", roleError);
+  const verifyAdminAndLoad = async (userId: string) => {
+    try {
+      const { data: isAdmin, error } = await supabase.rpc('has_role', {
+        _user_id: userId,
+        _role: 'admin'
+      });
+
+      if (error) {
+        console.error("Error checking admin role:", error);
+        throw error;
       }
 
-      if (roleData?.role !== "admin") {
+      if (!isAdmin) {
         toast({
           title: "Acesso negado",
           description: "Você não tem permissão para acessar esta página",
@@ -77,9 +92,10 @@ export default function Admin() {
         return;
       }
 
+      // If admin, load users
       await fetchUsers();
     } catch (error) {
-      console.error("Error checking admin access:", error);
+      console.error("Error verifying admin access:", error);
       navigate("/auth");
     } finally {
       setLoading(false);

@@ -95,8 +95,8 @@ const Auth = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <Card className="w-full max-w-md">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4 pt-32 md:pt-40">
+      <Card className="w-full max-w-md mt-12 md:mt-16">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">
             <img src={logo} alt="Logo" className="h-36 md:h-44 object-contain" />

@@ -211,7 +211,7 @@ export default function Admin() {
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-4xl font-bold text-foreground">
-              Painel do Administrador
+              Minhas instâncias Zilow
             </h1>
             <p className="text-muted-foreground mt-2">
               Gerencie usuários e instâncias
@@ -241,7 +241,9 @@ export default function Admin() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Nome</TableHead>
+                  <TableHead>Email</TableHead>
                   <TableHead>Função</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead>Instâncias</TableHead>
                   <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
@@ -249,10 +251,14 @@ export default function Admin() {
               <TableBody>
                 {users.map((user) => {
                   const userInstances = instances[user.user_id] || [];
+                  const hasConnectedInstance = userInstances.some(inst => inst.instance_name);
                   return (
                     <TableRow key={user.id}>
                       <TableCell className="font-medium">
                         {user.full_name || "Sem nome"}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-sm">
+                        Email do usuário
                       </TableCell>
                       <TableCell>
                         <span
@@ -263,6 +269,15 @@ export default function Admin() {
                           }`}
                         >
                           {user.role}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`px-2 py-1 rounded text-xs ${
+                          hasConnectedInstance 
+                            ? "bg-green-500/10 text-green-500" 
+                            : "bg-red-500/10 text-red-500"
+                        }`}>
+                          {hasConnectedInstance ? "Conectado" : "Desconectado"}
                         </span>
                       </TableCell>
                       <TableCell>

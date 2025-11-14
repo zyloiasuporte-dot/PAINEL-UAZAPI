@@ -1,7 +1,17 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Wifi, WifiOff, QrCode, Trash2, Loader2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Wifi, WifiOff, RefreshCw, Loader2 } from "lucide-react";
 import { useState } from "react";
 
 interface Instance {
@@ -23,6 +33,7 @@ interface InstanceCardProps {
 
 export const InstanceCard = ({ instance, onConnect, onDisconnect, onDelete, onShowQR }: InstanceCardProps) => {
   const [isLoading, setIsLoading] = useState(false);
+  const [showDisconnectDialog, setShowDisconnectDialog] = useState(false);
   const instanceName = instance.name;
   const status = instance.connectionStatus;
   const isConnected = status === 'open';
@@ -35,21 +46,17 @@ export const InstanceCard = ({ instance, onConnect, onDisconnect, onDelete, onSh
 
   const handleDisconnect = async () => {
     setIsLoading(true);
+    setShowDisconnectDialog(false);
     await onDisconnect(instanceName);
     setIsLoading(false);
   };
 
-  const handleDelete = async () => {
+  const handleRefreshStatus = async () => {
     setIsLoading(true);
-    await onDelete(instanceName);
+    await onConnect(instanceName);
     setIsLoading(false);
   };
 
-  const handleShowQR = async () => {
-    setIsLoading(true);
-    await onShowQR(instanceName);
-    setIsLoading(false);
-  };
 
   return (
     <Card className="hover:shadow-lg transition-shadow">
@@ -76,38 +83,23 @@ export const InstanceCard = ({ instance, onConnect, onDisconnect, onDelete, onSh
       <CardContent>
         <div className="flex flex-wrap gap-2">
           {!isConnected ? (
-            <>
-              <Button
-                onClick={handleConnect}
-                disabled={isLoading}
-                size="sm"
-                variant="default"
-                className="bg-success hover:bg-success/90"
-              >
-                {isLoading ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <Wifi className="w-4 h-4 mr-2" />
-                )}
-                Conectar
-              </Button>
-              <Button
-                onClick={handleShowQR}
-                disabled={isLoading}
-                size="sm"
-                variant="outline"
-              >
-                {isLoading ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <QrCode className="w-4 h-4 mr-2" />
-                )}
-                Ver QR Code
-              </Button>
-            </>
+            <Button
+              onClick={handleConnect}
+              disabled={isLoading}
+              size="sm"
+              variant="default"
+              className="bg-success hover:bg-success/90"
+            >
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Wifi className="w-4 h-4 mr-2" />
+              )}
+              Conectar
+            </Button>
           ) : (
             <Button
-              onClick={handleDisconnect}
+              onClick={() => setShowDisconnectDialog(true)}
               disabled={isLoading}
               size="sm"
               variant="destructive"
@@ -121,21 +113,37 @@ export const InstanceCard = ({ instance, onConnect, onDisconnect, onDelete, onSh
             </Button>
           )}
           <Button
-            onClick={handleDelete}
+            onClick={handleRefreshStatus}
             disabled={isLoading}
             size="sm"
             variant="outline"
-            className="text-destructive hover:bg-destructive hover:text-destructive-foreground"
           >
             {isLoading ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (
-              <Trash2 className="w-4 h-4 mr-2" />
+              <RefreshCw className="w-4 h-4 mr-2" />
             )}
-            Deletar
+            Atualizar Status
           </Button>
         </div>
       </CardContent>
+      
+      <AlertDialog open={showDisconnectDialog} onOpenChange={setShowDisconnectDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar desconexão</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja desconectar a instância "{instanceName}"? Você precisará escanear o QR Code novamente para reconectar.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDisconnect} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Desconectar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 };

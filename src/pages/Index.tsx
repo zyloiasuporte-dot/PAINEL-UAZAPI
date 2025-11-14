@@ -219,7 +219,7 @@ const Index = () => {
         <div className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-4xl font-bold text-foreground mb-2">
-              Painel Evolution API
+              Minha instância Zilow
             </h1>
             <p className="text-muted-foreground">
               Gerencie suas instâncias WhatsApp
@@ -245,7 +245,7 @@ const Index = () => {
         </div>
 
         <div className="flex items-center justify-between mb-6">
-          <CreateInstanceDialog onCreateInstance={handleCreateInstance} />
+          <div></div>
           <Button
             variant="outline"
             onClick={fetchInstances}

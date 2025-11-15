@@ -20,6 +20,7 @@ interface CreateInstanceDialogProps {
   onOpenChange?: (open: boolean) => void;
   onInstanceCreated?: () => void;
   userId?: string;
+  isAdminMode?: boolean;
 }
 
 export const CreateInstanceDialog = ({
@@ -28,9 +29,12 @@ export const CreateInstanceDialog = ({
   onOpenChange,
   onInstanceCreated,
   userId,
+  isAdminMode = false,
 }: CreateInstanceDialogProps) => {
   const [internalOpen, setInternalOpen] = useState(false);
   const [instanceName, setInstanceName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
@@ -39,6 +43,38 @@ export const CreateInstanceDialog = ({
 
   const handleCreate = async () => {
     if (!instanceName.trim()) return;
+    
+    if (isAdminMode) {
+      if (!email.trim() || !password.trim()) {
+        toast({
+          title: "Erro",
+          description: "Preencha email e senha para criar o usuário",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validar email
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        toast({
+          title: "Erro",
+          description: "Digite um email válido",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validar senha
+      if (password.length < 6) {
+        toast({
+          title: "Erro",
+          description: "A senha deve ter no mínimo 6 caracteres",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
 
     setIsLoading(true);
     try {
@@ -46,18 +82,46 @@ export const CreateInstanceDialog = ({
         // Old API for backward compatibility
         await onCreateInstance(instanceName.trim());
       } else {
-        // New API for admin panel
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) {
-          toast({
-            title: "Erro",
-            description: "Você precisa estar logado para criar uma instância",
-            variant: "destructive",
-          });
-          return;
-        }
+        let targetUserId = userId;
 
-        const targetUserId = userId || session.user.id;
+        // If admin mode, create user first
+        if (isAdminMode) {
+          const { data: authData, error: authError } = await supabase.auth.signUp({
+            email: email.trim(),
+            password: password,
+            options: {
+              emailRedirectTo: `${window.location.origin}/`,
+              data: {
+                full_name: email.split('@')[0]
+              }
+            }
+          });
+
+          if (authError) {
+            if (authError.message.includes("already registered")) {
+              throw new Error("Este email já está cadastrado");
+            }
+            throw authError;
+          }
+
+          if (!authData.user) {
+            throw new Error("Erro ao criar usuário");
+          }
+
+          targetUserId = authData.user.id;
+        } else {
+          // Regular mode - get current session
+          const { data: { session } } = await supabase.auth.getSession();
+          if (!session) {
+            toast({
+              title: "Erro",
+              description: "Você precisa estar logado para criar uma instância",
+              variant: "destructive",
+            });
+            return;
+          }
+          targetUserId = targetUserId || session.user.id;
+        }
 
         const response = await supabase.functions.invoke("evolution-api", {
           body: {
@@ -72,7 +136,9 @@ export const CreateInstanceDialog = ({
 
         toast({
           title: "Sucesso",
-          description: "Instância criada com sucesso",
+          description: isAdminMode 
+            ? "Usuário e instância criados com sucesso" 
+            : "Instância criada com sucesso",
         });
 
         if (onInstanceCreated) {
@@ -81,12 +147,14 @@ export const CreateInstanceDialog = ({
       }
 
       setInstanceName("");
+      setEmail("");
+      setPassword("");
       setOpen(false);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating instance:", error);
       toast({
         title: "Erro",
-        description: "Não foi possível criar a instância",
+        description: error.message || "Não foi possível criar a instância",
         variant: "destructive",
       });
     } finally {
@@ -106,12 +174,41 @@ export const CreateInstanceDialog = ({
       )}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Criar Nova Instância</DialogTitle>
+          <DialogTitle>
+            {isAdminMode ? "Criar Novo Usuário e Instância" : "Criar Nova Instância"}
+          </DialogTitle>
           <DialogDescription>
-            Digite o nome para sua nova instância WhatsApp
+            {isAdminMode 
+              ? "Preencha os dados para criar um novo usuário e sua instância WhatsApp"
+              : "Digite o nome para sua nova instância WhatsApp"
+            }
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
+          {isAdminMode && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email do Usuário</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="usuario@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Senha</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="Mínimo 6 caracteres"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+            </>
+          )}
           <div className="space-y-2">
             <Label htmlFor="instanceName">Nome da Instância</Label>
             <Input
@@ -124,18 +221,18 @@ export const CreateInstanceDialog = ({
           </div>
           <Button
             onClick={handleCreate}
-            disabled={!instanceName.trim() || isLoading}
+            disabled={!instanceName.trim() || isLoading || (isAdminMode && (!email.trim() || !password.trim()))}
             className="w-full"
           >
             {isLoading ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Criando...
+                {isAdminMode ? "Criando usuário e instância..." : "Criando..."}
               </>
             ) : (
               <>
                 <Plus className="w-4 h-4 mr-2" />
-                Criar Instância
+                {isAdminMode ? "Criar Usuário e Instância" : "Criar Instância"}
               </>
             )}
           </Button>

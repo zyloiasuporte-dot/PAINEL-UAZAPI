@@ -211,7 +211,7 @@ export default function Admin() {
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-4xl font-bold text-foreground">
-              Minhas instâncias Zilow
+              Minhas instâncias Zylow
             </h1>
             <p className="text-muted-foreground mt-2">
               Gerencie usuários e instâncias
@@ -231,10 +231,21 @@ export default function Admin() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Usuários e Instâncias</CardTitle>
-            <CardDescription>
-              Lista de todos os usuários e suas instâncias
-            </CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Usuários e Instâncias</CardTitle>
+                <CardDescription>
+                  Lista de todos os usuários e suas instâncias
+                </CardDescription>
+              </div>
+              <Button
+                onClick={() => setSelectedUserId("NEW_USER")}
+                className="bg-primary hover:bg-primary/90"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Adicionar Novo Usuário e Instância
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             <Table>
@@ -245,7 +256,6 @@ export default function Admin() {
                   <TableHead>Função</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Instâncias</TableHead>
-                  <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -309,16 +319,6 @@ export default function Admin() {
                           </span>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setSelectedUserId(user.user_id)}
-                        >
-                          <Plus className="h-4 w-4 mr-2" />
-                          Adicionar Instância
-                        </Button>
-                      </TableCell>
                     </TableRow>
                   );
                 })}
@@ -328,14 +328,13 @@ export default function Admin() {
         </Card>
       </div>
 
-      {selectedUserId && (
-        <CreateInstanceDialog
-          open={!!selectedUserId}
-          onOpenChange={(open) => !open && setSelectedUserId(null)}
-          onInstanceCreated={handleInstanceCreated}
-          userId={selectedUserId}
-        />
-      )}
+      <CreateInstanceDialog
+        open={!!selectedUserId}
+        onOpenChange={(open) => !open && setSelectedUserId(null)}
+        onInstanceCreated={handleInstanceCreated}
+        userId={selectedUserId === "NEW_USER" ? undefined : selectedUserId}
+        isAdminMode={selectedUserId === "NEW_USER"}
+      />
     </div>
   );
 }

@@ -57,9 +57,16 @@ const Index = () => {
   useEffect(() => {
     if (user) {
       fetchUserRole();
-      fetchInstances();
     }
   }, [user]);
+
+  useEffect(() => {
+    if (userRole === 'admin') {
+      navigate('/admin');
+    } else if (userRole === 'client') {
+      fetchInstances();
+    }
+  }, [userRole, navigate]);
 
   const fetchUserRole = async () => {
     if (!user) return;
@@ -219,7 +226,7 @@ const Index = () => {
         <div className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-4xl font-bold text-foreground mb-2">
-              Minha instância Zilow
+              Minha instância Zylow
             </h1>
             <p className="text-muted-foreground">
               Gerencie suas instâncias WhatsApp
@@ -230,12 +237,6 @@ const Index = () => {
               <Badge variant={userRole === 'admin' ? 'default' : 'secondary'}>
                 {userRole === 'admin' ? 'Administrador' : 'Cliente'}
               </Badge>
-            )}
-            {userRole === 'admin' && (
-              <Button variant="default" onClick={() => navigate('/admin')}>
-                <Shield className="w-4 h-4 mr-2" />
-                Painel Admin
-              </Button>
             )}
             <Button variant="outline" onClick={handleLogout}>
               <LogOut className="w-4 h-4 mr-2" />

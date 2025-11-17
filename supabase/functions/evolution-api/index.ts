@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { action, instanceName, qrcode, userId } = await req.json();
+    const { action, instanceName, qrcode, userId, instanceNumber, token } = await req.json();
     const apiKey = Deno.env.get('EVOLUTION_API_KEY');
     const apiUrl = Deno.env.get('EVOLUTION_API_URL');
 
@@ -114,12 +114,23 @@ serve(async (req) => {
         if (response.ok) {
           const instanceData = await response.json();
           
+          // Prepare instance data for database
+          const instanceDbData: any = {
+            user_id: userId,
+            instance_name: instanceName,
+          };
+          
+          // Add optional fields if provided
+          if (instanceNumber) {
+            instanceDbData.instance_number = instanceNumber;
+          }
+          if (token) {
+            instanceDbData.token = token;
+          }
+          
           await supabaseClient
             .from('instances')
-            .insert({
-              user_id: userId,
-              instance_name: instanceName,
-            });
+            .insert(instanceDbData);
           
           return new Response(JSON.stringify(instanceData), {
             status: response.status,

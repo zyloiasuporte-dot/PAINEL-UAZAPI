@@ -35,6 +35,9 @@ export const CreateInstanceDialog = ({
   const [instanceName, setInstanceName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [instanceNumber, setInstanceNumber] = useState("");
+  const [token, setToken] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
@@ -45,10 +48,10 @@ export const CreateInstanceDialog = ({
     if (!instanceName.trim()) return;
     
     if (isAdminMode) {
-      if (!email.trim() || !password.trim()) {
+      if (!email.trim() || !password.trim() || !fullName.trim() || !instanceNumber.trim() || !token.trim()) {
         toast({
           title: "Erro",
-          description: "Preencha email e senha para criar o usuário",
+          description: "Preencha todos os campos obrigatórios",
           variant: "destructive",
         });
         return;
@@ -92,7 +95,7 @@ export const CreateInstanceDialog = ({
             options: {
               emailRedirectTo: `${window.location.origin}/`,
               data: {
-                full_name: email.split('@')[0]
+                full_name: fullName.trim()
               }
             }
           });
@@ -129,6 +132,8 @@ export const CreateInstanceDialog = ({
             instanceName: instanceName.trim(),
             qrcode: true,
             userId: targetUserId,
+            instanceNumber: isAdminMode ? instanceNumber.trim() : undefined,
+            token: isAdminMode ? token.trim() : undefined,
           },
         });
 
@@ -149,6 +154,9 @@ export const CreateInstanceDialog = ({
       setInstanceName("");
       setEmail("");
       setPassword("");
+      setFullName("");
+      setInstanceNumber("");
+      setToken("");
       setOpen(false);
     } catch (error: any) {
       console.error("Error creating instance:", error);
@@ -188,7 +196,17 @@ export const CreateInstanceDialog = ({
           {isAdminMode && (
             <>
               <div className="space-y-2">
-                <Label htmlFor="email">Email do Usuário</Label>
+                <Label htmlFor="fullName">Nome do Usuário (Barbearia)</Label>
+                <Input
+                  id="fullName"
+                  type="text"
+                  placeholder="Nome da Barbearia"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">E-mail</Label>
                 <Input
                   id="email"
                   type="email"
@@ -207,21 +225,56 @@ export const CreateInstanceDialog = ({
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="instanceName">Nome da Instância</Label>
+                <Input
+                  id="instanceName"
+                  placeholder="minha-instancia"
+                  value={instanceName}
+                  onChange={(e) => setInstanceName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="instanceNumber">Número da Instância</Label>
+                <Input
+                  id="instanceNumber"
+                  type="text"
+                  placeholder="5511999999999"
+                  value={instanceNumber}
+                  onChange={(e) => setInstanceNumber(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="token">Token da Instância</Label>
+                <Input
+                  id="token"
+                  type="text"
+                  placeholder="Token de autenticação"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                />
+              </div>
             </>
           )}
-          <div className="space-y-2">
-            <Label htmlFor="instanceName">Nome da Instância</Label>
-            <Input
-              id="instanceName"
-              placeholder="minha-instancia"
-              value={instanceName}
-              onChange={(e) => setInstanceName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleCreate()}
-            />
-          </div>
+          {!isAdminMode && (
+            <div className="space-y-2">
+              <Label htmlFor="instanceName">Nome da Instância</Label>
+              <Input
+                id="instanceName"
+                placeholder="minha-instancia"
+                value={instanceName}
+                onChange={(e) => setInstanceName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleCreate()}
+              />
+            </div>
+          )}
           <Button
             onClick={handleCreate}
-            disabled={!instanceName.trim() || isLoading || (isAdminMode && (!email.trim() || !password.trim()))}
+            disabled={
+              !instanceName.trim() || 
+              isLoading || 
+              (isAdminMode && (!email.trim() || !password.trim() || !fullName.trim() || !instanceNumber.trim() || !token.trim()))
+            }
             className="w-full"
           >
             {isLoading ? (

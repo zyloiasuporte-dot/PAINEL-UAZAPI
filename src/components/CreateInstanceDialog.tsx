@@ -183,11 +183,11 @@ export const CreateInstanceDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {isAdminMode ? "Criar Novo Usuário e Instância" : "Criar Nova Instância"}
+            {isAdminMode ? "Adicionar Novo Usuário e Instância" : "Criar Nova Instância"}
           </DialogTitle>
           <DialogDescription>
             {isAdminMode 
-              ? "Preencha os dados para criar um novo usuário e sua instância WhatsApp"
+              ? "Preencha todos os campos para criar um novo usuário e sua instância WhatsApp"
               : "Digite o nome para sua nova instância WhatsApp"
             }
           </DialogDescription>

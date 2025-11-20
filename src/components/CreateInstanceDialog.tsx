@@ -43,36 +43,104 @@ export const CreateInstanceDialog = ({
 
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
   const setOpen = onOpenChange || setInternalOpen;
+  const isControlled = controlledOpen !== undefined;
 
   const handleCreate = async () => {
     if (!instanceName.trim()) return;
     
     if (isAdminMode) {
-      if (!email.trim() || !password.trim() || !fullName.trim() || !instanceNumber.trim() || !token.trim()) {
+      // Validate full name
+      if (!fullName.trim()) {
         toast({
-          title: "Erro",
-          description: "Preencha todos os campos obrigatórios",
+          title: "Campo obrigatório",
+          description: "Nome do usuário é obrigatório",
           variant: "destructive",
         });
         return;
       }
 
-      // Validar email
+      if (fullName.trim().length > 100) {
+        toast({
+          title: "Nome muito longo",
+          description: "Nome do usuário deve ter no máximo 100 caracteres",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validate email
+      if (!email.trim()) {
+        toast({
+          title: "Campo obrigatório",
+          description: "Email é obrigatório",
+          variant: "destructive",
+        });
+        return;
+      }
+
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
         toast({
-          title: "Erro",
-          description: "Digite um email válido",
+          title: "Email inválido",
+          description: "Por favor, insira um email válido",
           variant: "destructive",
         });
         return;
       }
 
-      // Validar senha
-      if (password.length < 6) {
+      // Validate password
+      if (!password.trim() || password.length < 6) {
         toast({
-          title: "Erro",
-          description: "A senha deve ter no mínimo 6 caracteres",
+          title: "Senha inválida",
+          description: "Senha deve ter no mínimo 6 caracteres",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validate instance number
+      if (!instanceNumber.trim()) {
+        toast({
+          title: "Campo obrigatório",
+          description: "Número da instância é obrigatório",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (instanceNumber.trim().length > 20) {
+        toast({
+          title: "Número muito longo",
+          description: "Número da instância deve ter no máximo 20 caracteres",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validate token
+      if (!token.trim()) {
+        toast({
+          title: "Campo obrigatório",
+          description: "Token da instância é obrigatório",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (token.trim().length > 255) {
+        toast({
+          title: "Token muito longo",
+          description: "Token da instância deve ter no máximo 255 caracteres",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validate instance name length
+      if (instanceName.trim().length > 50) {
+        toast({
+          title: "Nome muito longo",
+          description: "Nome da instância deve ter no máximo 50 caracteres",
           variant: "destructive",
         });
         return;
@@ -101,13 +169,29 @@ export const CreateInstanceDialog = ({
           });
 
           if (authError) {
-            if (authError.message.includes("already registered")) {
+            if (authError.message.includes("already registered") || authError.message.includes("User already registered")) {
+              toast({
+                title: "Email já cadastrado",
+                description: "Este email já está em uso. Use outro ou peça reset de senha.",
+                variant: "destructive",
+              });
               throw new Error("Este email já está cadastrado");
             }
+            
+            toast({
+              title: "Erro ao criar usuário",
+              description: authError.message || "Não foi possível criar o usuário",
+              variant: "destructive",
+            });
             throw authError;
           }
 
           if (!authData.user) {
+            toast({
+              title: "Erro ao criar usuário",
+              description: "Nenhum usuário foi retornado pelo sistema",
+              variant: "destructive",
+            });
             throw new Error("Erro ao criar usuário");
           }
 
@@ -137,12 +221,22 @@ export const CreateInstanceDialog = ({
           },
         });
 
-        if (response.error) throw response.error;
+        if (response.error) {
+          console.error("Evolution API error:", response.error);
+          toast({
+            title: "Erro ao criar instância",
+            description: typeof response.error === "string"
+              ? response.error
+              : response.error.message || "Verifique os dados da instância e tente novamente.",
+            variant: "destructive",
+          });
+          throw response.error;
+        }
 
         toast({
-          title: "Sucesso",
+          title: "Sucesso!",
           description: isAdminMode 
-            ? "Usuário e instância criados com sucesso" 
+            ? "Usuário e instância criados com sucesso. O novo usuário já pode fazer login." 
             : "Instância criada com sucesso",
         });
 
@@ -160,11 +254,14 @@ export const CreateInstanceDialog = ({
       setOpen(false);
     } catch (error: any) {
       console.error("Error creating instance:", error);
-      toast({
-        title: "Erro",
-        description: error.message || "Não foi possível criar a instância",
-        variant: "destructive",
-      });
+      // Only show toast if we haven't already shown a specific error
+      if (!error.message?.includes("já está cadastrado") && !error.message?.includes("criar usuário")) {
+        toast({
+          title: "Erro ao criar instância",
+          description: error.message || "Não foi possível criar a instância. Tente novamente.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setIsLoading(false);
     }
@@ -172,7 +269,7 @@ export const CreateInstanceDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {!controlledOpen && (
+      {!isControlled && (
         <DialogTrigger asChild>
           <Button className="bg-primary hover:bg-primary/90">
             <Plus className="w-4 h-4 mr-2" />
@@ -180,7 +277,7 @@ export const CreateInstanceDialog = ({
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent>
+      <DialogContent className="w-[95vw] max-w-md mx-auto sm:w-full">
         <DialogHeader>
           <DialogTitle>
             {isAdminMode ? "Adicionar Novo Usuário e Instância" : "Criar Nova Instância"}
@@ -200,9 +297,10 @@ export const CreateInstanceDialog = ({
                 <Input
                   id="fullName"
                   type="text"
-                  placeholder="Nome da Barbearia"
+                  placeholder="Ex: Barbearia Estilo"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
+                  maxLength={100}
                 />
               </div>
               <div className="space-y-2">
@@ -229,9 +327,10 @@ export const CreateInstanceDialog = ({
                 <Label htmlFor="instanceName">Nome da Instância</Label>
                 <Input
                   id="instanceName"
-                  placeholder="minha-instancia"
+                  placeholder="Ex: WhatsApp Principal"
                   value={instanceName}
                   onChange={(e) => setInstanceName(e.target.value)}
+                  maxLength={50}
                 />
               </div>
               <div className="space-y-2">
@@ -239,9 +338,10 @@ export const CreateInstanceDialog = ({
                 <Input
                   id="instanceNumber"
                   type="text"
-                  placeholder="5511999999999"
+                  placeholder="Ex: 5511999999999"
                   value={instanceNumber}
                   onChange={(e) => setInstanceNumber(e.target.value)}
+                  maxLength={20}
                 />
               </div>
               <div className="space-y-2">
@@ -249,9 +349,10 @@ export const CreateInstanceDialog = ({
                 <Input
                   id="token"
                   type="text"
-                  placeholder="Token de autenticação"
+                  placeholder="Token de acesso da API"
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
+                  maxLength={255}
                 />
               </div>
             </>
@@ -261,10 +362,11 @@ export const CreateInstanceDialog = ({
               <Label htmlFor="instanceName">Nome da Instância</Label>
               <Input
                 id="instanceName"
-                placeholder="minha-instancia"
+                placeholder="Ex: WhatsApp Principal"
                 value={instanceName}
                 onChange={(e) => setInstanceName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleCreate()}
+                maxLength={50}
               />
             </div>
           )}

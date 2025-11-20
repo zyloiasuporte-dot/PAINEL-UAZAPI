@@ -128,9 +128,18 @@ serve(async (req) => {
             instanceDbData.token = token;
           }
           
-          await supabaseClient
+          console.log("Saving instance to database:", instanceDbData);
+          
+          const { error: insertError } = await supabaseClient
             .from('instances')
             .insert(instanceDbData);
+            
+          if (insertError) {
+            console.error("Error saving instance to database:", insertError);
+            throw insertError;
+          }
+          
+          console.log("Instance saved successfully to database");
           
           return new Response(JSON.stringify(instanceData), {
             status: response.status,

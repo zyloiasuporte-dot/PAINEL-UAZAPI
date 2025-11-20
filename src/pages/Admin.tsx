@@ -25,6 +25,7 @@ interface UserProfile {
   id: string;
   user_id: string;
   full_name: string | null;
+  email: string | null;
   role: string;
 }
 
@@ -104,28 +105,42 @@ export default function Admin() {
 
   const fetchUsers = async () => {
     try {
-      // Fetch all users with their roles
+      // Fetch all users from auth.users to get emails
+      const { data, error: authError } = await supabase.auth.admin.listUsers();
+
+      if (authError) {
+        console.error("Error fetching auth users:", authError);
+        throw authError;
+      }
+
+      const authUsers = data?.users || [];
+
+      // Fetch all profiles
       const { data: profilesData, error: profilesError } = await supabase
         .from("profiles")
         .select("id, user_id, full_name");
 
       if (profilesError) throw profilesError;
 
+      // Fetch all roles
       const { data: rolesData, error: rolesError } = await supabase
         .from("user_roles")
         .select("user_id, role");
 
       if (rolesError) throw rolesError;
 
-      // Combine profiles with roles
+      // Combine auth users with profiles and roles
       const usersWithRoles = profilesData.map((profile) => {
+        const authUser = authUsers.find((u) => u.id === profile.user_id);
         const userRole = rolesData.find((r) => r.user_id === profile.user_id);
         return {
           ...profile,
+          email: authUser?.email || null,
           role: userRole?.role || "client",
         };
       });
 
+      console.log("Loaded users with roles:", usersWithRoles);
       setUsers(usersWithRoles);
 
       // Fetch all instances
@@ -145,6 +160,7 @@ export default function Admin() {
         instancesByUser[instance.user_id].push(instance);
       });
 
+      console.log("Loaded instances by user:", instancesByUser);
       setInstances(instancesByUser);
     } catch (error) {
       console.error("Error fetching users:", error);
@@ -268,7 +284,7 @@ export default function Admin() {
                         {user.full_name || "Sem nome"}
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm">
-                        Email do usuário
+                        {user.email || "Email não disponível"}
                       </TableCell>
                       <TableCell>
                         <span

@@ -105,43 +105,21 @@ export default function Admin() {
 
   const fetchUsers = async () => {
     try {
-      // Fetch all users from auth.users to get emails
-      const { data, error: authError } = await supabase.auth.admin.listUsers();
+      // Call edge function to get users with emails
+      const { data: usersData, error: usersError } = await supabase.functions.invoke("get-users");
 
-      if (authError) {
-        console.error("Error fetching auth users:", authError);
-        throw authError;
+      if (usersError) {
+        console.error("Error fetching users:", usersError);
+        throw usersError;
       }
 
-      const authUsers = data?.users || [];
+      if (usersData?.error) {
+        console.error("Error from get-users function:", usersData.error);
+        throw new Error(usersData.error);
+      }
 
-      // Fetch all profiles
-      const { data: profilesData, error: profilesError } = await supabase
-        .from("profiles")
-        .select("id, user_id, full_name");
-
-      if (profilesError) throw profilesError;
-
-      // Fetch all roles
-      const { data: rolesData, error: rolesError } = await supabase
-        .from("user_roles")
-        .select("user_id, role");
-
-      if (rolesError) throw rolesError;
-
-      // Combine auth users with profiles and roles
-      const usersWithRoles = profilesData.map((profile) => {
-        const authUser = authUsers.find((u) => u.id === profile.user_id);
-        const userRole = rolesData.find((r) => r.user_id === profile.user_id);
-        return {
-          ...profile,
-          email: authUser?.email || null,
-          role: userRole?.role || "client",
-        };
-      });
-
-      console.log("Loaded users with roles:", usersWithRoles);
-      setUsers(usersWithRoles);
+      console.log("Loaded users with roles:", usersData);
+      setUsers(usersData);
 
       // Fetch all instances
       const { data: instancesData, error: instancesError } = await supabase

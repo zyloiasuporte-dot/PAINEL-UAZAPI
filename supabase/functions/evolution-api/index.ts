@@ -91,28 +91,53 @@ serve(async (req) => {
         break;
 
       case 'create':
+        console.log("=== BACKEND: CREATE action received ===");
+        console.log("CREATE payload:", { instanceName, userId, instanceNumber, token, qrcode });
+        
         // Check if userId is provided
         if (!userId) {
+          console.error("CREATE: User ID is missing");
           return new Response(
             JSON.stringify({ error: 'User ID is required' }),
             { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
           );
         }
         
+        const createPayload = {
+          instanceName,
+          qrcode: qrcode !== false,
+          integration: "WHATSAPP-BAILEYS"
+        };
+        
+        console.log("CREATE: Calling Evolution API with payload:", createPayload);
+        
         // Create new instance
         response = await fetch(`${apiUrl}/instance/create`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({
-            instanceName,
-            qrcode: qrcode !== false,
-            integration: "WHATSAPP-BAILEYS"
-          }),
+          body: JSON.stringify(createPayload),
         });
+        
+        console.log("CREATE: Evolution API response status:", response.status);
+        
+        // Try to read response body for logging
+        const responseText = await response.text();
+        console.log("CREATE: Evolution API response body:", responseText);
+        
+        let instanceData;
+        try {
+          instanceData = JSON.parse(responseText);
+        } catch (e) {
+          console.error("CREATE: Failed to parse Evolution API response:", e);
+          return new Response(
+            JSON.stringify({ error: `Evolution API returned invalid JSON. Status: ${response.status}` }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
         
         // If instance created successfully, save to database
         if (response.ok) {
-          const instanceData = await response.json();
+          console.log("CREATE: Evolution API success, saving to database");
           
           // Prepare instance data for database
           const instanceDbData: any = {
@@ -128,23 +153,37 @@ serve(async (req) => {
             instanceDbData.token = token;
           }
           
-          console.log("Saving instance to database:", instanceDbData);
+          console.log("CREATE: Saving instance to database:", instanceDbData);
           
-          const { error: insertError } = await supabaseClient
+          const { data: insertData, error: insertError } = await supabaseClient
             .from('instances')
-            .insert(instanceDbData);
+            .insert(instanceDbData)
+            .select();
             
           if (insertError) {
-            console.error("Error saving instance to database:", insertError);
-            throw insertError;
+            console.error("CREATE: Error saving instance to database:", insertError);
+            console.error("CREATE: Insert error details:", JSON.stringify(insertError, null, 2));
+            return new Response(
+              JSON.stringify({ error: `Failed to save instance: ${insertError.message}` }),
+              { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            );
           }
           
-          console.log("Instance saved successfully to database");
+          console.log("CREATE: Instance saved successfully to database:", insertData);
           
           return new Response(JSON.stringify(instanceData), {
             status: response.status,
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
           });
+        } else {
+          console.error("CREATE: Evolution API failed with status:", response.status);
+          console.error("CREATE: Evolution API error response:", responseText);
+          return new Response(
+            JSON.stringify({ 
+              error: `Evolution API returned status ${response.status}: ${responseText}` 
+            }),
+            { status: response.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
         }
         break;
 

@@ -210,27 +210,48 @@ export const CreateInstanceDialog = ({
           targetUserId = targetUserId || session.user.id;
         }
 
+        const requestPayload = {
+          action: "create",
+          instanceName: instanceName.trim(),
+          qrcode: true,
+          userId: targetUserId,
+          instanceNumber: isAdminMode ? instanceNumber.trim() : undefined,
+          token: isAdminMode ? token.trim() : undefined,
+        };
+
+        console.log("=== FRONTEND: Calling evolution-api ===");
+        console.log("Payload:", requestPayload);
+
         const response = await supabase.functions.invoke("evolution-api", {
-          body: {
-            action: "create",
-            instanceName: instanceName.trim(),
-            qrcode: true,
-            userId: targetUserId,
-            instanceNumber: isAdminMode ? instanceNumber.trim() : undefined,
-            token: isAdminMode ? token.trim() : undefined,
-          },
+          body: requestPayload,
         });
+
+        console.log("=== FRONTEND: evolution-api response ===");
+        console.log("Response data:", response.data);
+        console.log("Response error:", response.error);
 
         if (response.error) {
           console.error("Evolution API error:", response.error);
+          
+          const errorMessage = response.error?.message || 
+                              (typeof response.error === "string" ? response.error : "Verifique os dados da instância e tente novamente.");
+          
           toast({
             title: "Erro ao criar instância",
-            description: typeof response.error === "string"
-              ? response.error
-              : response.error.message || "Verifique os dados da instância e tente novamente.",
+            description: errorMessage,
             variant: "destructive",
           });
           throw response.error;
+        }
+
+        if (response.data?.error) {
+          console.error("Evolution API returned error in data:", response.data.error);
+          toast({
+            title: "Erro ao criar instância",
+            description: response.data.error,
+            variant: "destructive",
+          });
+          throw new Error(response.data.error);
         }
 
         toast({

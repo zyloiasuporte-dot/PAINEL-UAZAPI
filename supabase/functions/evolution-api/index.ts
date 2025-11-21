@@ -111,7 +111,7 @@ serve(async (req) => {
         
         console.log("CREATE: Calling Evolution API with payload:", createPayload);
         
-        // Create new instance
+        // Call external Evolution API to create instance
         response = await fetch(`${apiUrl}/instance/create`, {
           method: 'POST',
           headers,
@@ -120,69 +120,72 @@ serve(async (req) => {
         
         console.log("CREATE: Evolution API response status:", response.status);
         
-        // Try to read response body for logging
+        // Read response body for logging and optional return
         const responseText = await response.text();
         console.log("CREATE: Evolution API response body:", responseText);
         
-        let instanceData;
+        let instanceData: any = null;
         try {
-          instanceData = JSON.parse(responseText);
+          instanceData = responseText ? JSON.parse(responseText) : null;
         } catch (e) {
-          console.error("CREATE: Failed to parse Evolution API response:", e);
+          console.error("CREATE: Failed to parse Evolution API response JSON:", e);
+        }
+        
+        // Always try to save instance to database, even if Evolution API fails
+        const instanceDbData: any = {
+          user_id: userId,
+          instance_name: instanceName,
+        };
+        
+        if (instanceNumber) {
+          instanceDbData.instance_number = instanceNumber;
+        }
+        if (token) {
+          instanceDbData.token = token;
+        }
+        
+        console.log("CREATE: Saving instance to database:", instanceDbData);
+        
+        const { data: insertData, error: insertError } = await supabaseClient
+          .from('instances')
+          .insert(instanceDbData)
+          .select();
+          
+        if (insertError) {
+          console.error("CREATE: Error saving instance to database:", insertError);
+          console.error("CREATE: Insert error details:", JSON.stringify(insertError, null, 2));
           return new Response(
-            JSON.stringify({ error: `Evolution API returned invalid JSON. Status: ${response.status}` }),
+            JSON.stringify({ error: `Failed to save instance: ${insertError.message}` }),
             { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
           );
         }
         
-        // If instance created successfully, save to database
+        console.log("CREATE: Instance saved successfully to database:", insertData);
+        
+        // If Evolution API succeeded, return its data; otherwise return a warning but still 200
         if (response.ok) {
-          console.log("CREATE: Evolution API success, saving to database");
-          
-          // Prepare instance data for database
-          const instanceDbData: any = {
-            user_id: userId,
-            instance_name: instanceName,
-          };
-          
-          // Add optional fields if provided
-          if (instanceNumber) {
-            instanceDbData.instance_number = instanceNumber;
-          }
-          if (token) {
-            instanceDbData.token = token;
-          }
-          
-          console.log("CREATE: Saving instance to database:", instanceDbData);
-          
-          const { data: insertData, error: insertError } = await supabaseClient
-            .from('instances')
-            .insert(instanceDbData)
-            .select();
-            
-          if (insertError) {
-            console.error("CREATE: Error saving instance to database:", insertError);
-            console.error("CREATE: Insert error details:", JSON.stringify(insertError, null, 2));
-            return new Response(
-              JSON.stringify({ error: `Failed to save instance: ${insertError.message}` }),
-              { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-            );
-          }
-          
-          console.log("CREATE: Instance saved successfully to database:", insertData);
-          
-          return new Response(JSON.stringify(instanceData), {
-            status: response.status,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          });
-        } else {
-          console.error("CREATE: Evolution API failed with status:", response.status);
-          console.error("CREATE: Evolution API error response:", responseText);
           return new Response(
-            JSON.stringify({ 
-              error: `Evolution API returned status ${response.status}: ${responseText}` 
+            JSON.stringify({
+              instance: insertData?.[0] || null,
+              evolution: instanceData,
             }),
-            { status: response.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            {
+              status: 200,
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            }
+          );
+        } else {
+          console.warn("CREATE: Evolution API failed, but instance saved in database.");
+          return new Response(
+            JSON.stringify({
+              instance: insertData?.[0] || null,
+              warning: `Evolution API returned status ${response.status}`,
+              evolutionError: responseText,
+            }),
+            {
+              status: 200,
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            }
           );
         }
         break;

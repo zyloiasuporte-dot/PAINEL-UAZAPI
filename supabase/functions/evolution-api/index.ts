@@ -39,10 +39,10 @@ serve(async (req) => {
       const { data: roleData } = await supabaseClient
         .from('user_roles')
         .select('role')
-        .eq('user_id', userId)
-        .single();
+        .eq('user_id', userId);
       
-      userRole = roleData?.role;
+      const isAdmin = roleData?.some(r => r.role === 'admin');
+      userRole = isAdmin ? 'admin' : 'client';
       console.log(`User role: ${userRole}`);
     }
 

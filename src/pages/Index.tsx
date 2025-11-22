@@ -226,7 +226,7 @@ const Index = () => {
         <div className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-4xl font-bold text-foreground mb-2">
-              Minha instância Zylow
+              Minha instância Zylo
             </h1>
             <p className="text-muted-foreground">
               Gerencie suas instâncias WhatsApp

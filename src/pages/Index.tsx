@@ -247,18 +247,24 @@ const Index = () => {
 
         <div className="flex items-center justify-between mb-6">
           <div></div>
-          <Button
-            variant="outline"
-            onClick={fetchInstances}
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <RefreshCw className="w-4 h-4 mr-2" />
-            )}
-            Atualizar
-          </Button>
+          <div className="flex gap-2">
+            <CreateInstanceDialog
+              onCreateInstance={handleCreateInstance}
+              isAdminMode={false}
+            />
+            <Button
+              variant="outline"
+              onClick={fetchInstances}
+              disabled={isLoading}
+            >
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <RefreshCw className="w-4 h-4 mr-2" />
+              )}
+              Atualizar
+            </Button>
+          </div>
         </div>
 
         {isLoading ? (

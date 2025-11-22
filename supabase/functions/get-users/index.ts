@@ -38,14 +38,15 @@ serve(async (req) => {
       );
     }
 
-    // Check if user is admin
+    // Check if user has admin role
     const { data: roleData } = await supabaseClient
       .from('user_roles')
       .select('role')
-      .eq('user_id', user.id)
-      .single();
+      .eq('user_id', user.id);
 
-    if (roleData?.role !== 'admin') {
+    const isAdmin = roleData?.some(r => r.role === 'admin');
+    
+    if (!isAdmin) {
       return new Response(
         JSON.stringify({ error: 'Forbidden: Admin access required' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

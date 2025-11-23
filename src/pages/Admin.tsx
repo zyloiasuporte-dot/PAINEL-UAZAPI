@@ -307,14 +307,12 @@ export default function Admin() {
                   <TableHead>Nome</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Função</TableHead>
-                  <TableHead>Status</TableHead>
                   <TableHead>Instâncias</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {users.map((user) => {
                   const userInstances = instances[user.user_id] || [];
-                  const hasConnectedInstance = userInstances.some(inst => inst.connectionStatus === 'open');
                   return (
                     <TableRow key={user.id}>
                       <TableCell className="font-medium">
@@ -332,15 +330,6 @@ export default function Admin() {
                           }`}
                         >
                           {user.role}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <span className={`px-2 py-1 rounded text-xs ${
-                          hasConnectedInstance 
-                            ? "bg-green-500/10 text-green-500" 
-                            : "bg-red-500/10 text-red-500"
-                        }`}>
-                          {hasConnectedInstance ? "Conectado" : "Desconectado"}
                         </span>
                       </TableCell>
                       <TableCell>

@@ -95,7 +95,7 @@ serve(async (req) => {
     // Fetch all profiles
     const { data: profilesData, error: profilesError } = await supabaseAdmin
       .from("profiles")
-      .select("id, user_id, full_name");
+      .select("id, full_name");
 
     if (profilesError) throw profilesError;
 
@@ -108,8 +108,8 @@ serve(async (req) => {
 
     // Combine data
     const usersWithRoles = profilesData.map((profile) => {
-      const authUser = authUsers.find((u) => u.id === profile.user_id);
-      const userRole = rolesData.find((r) => r.user_id === profile.user_id);
+      const authUser = authUsers.find((u) => u.id === profile.id);
+      const userRole = rolesData.find((r) => r.user_id === profile.id);
       return {
         ...profile,
         email: authUser?.email || null,

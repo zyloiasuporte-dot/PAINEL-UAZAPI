@@ -33,7 +33,6 @@ import { Loader2, LogOut, Trash2, Plus } from "lucide-react";
 
 interface UserProfile {
   id: string;
-  user_id: string;
   full_name: string | null;
   email: string | null;
   role: string;
@@ -304,7 +303,7 @@ export default function Admin() {
               </TableHeader>
               <TableBody>
                 {users.map((user) => {
-                  const userInstances = instances[user.user_id] || [];
+                  const userInstances = instances[user.id] || [];
                   return (
                     <TableRow key={user.id}>
                       <TableCell className="font-medium">

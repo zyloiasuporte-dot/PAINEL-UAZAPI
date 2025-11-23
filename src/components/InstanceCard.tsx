@@ -34,6 +34,7 @@ interface InstanceCardProps {
 export const InstanceCard = ({ instance, onConnect, onDisconnect, onDelete, onShowQR }: InstanceCardProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const [showDisconnectDialog, setShowDisconnectDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const instanceName = instance.name;
   const status = instance.connectionStatus;
   const isConnected = status === 'open';
@@ -48,6 +49,13 @@ export const InstanceCard = ({ instance, onConnect, onDisconnect, onDelete, onSh
     setIsLoading(true);
     setShowDisconnectDialog(false);
     await onDisconnect(instanceName);
+    setIsLoading(false);
+  };
+
+  const handleDelete = async () => {
+    setIsLoading(true);
+    setShowDeleteDialog(false);
+    await onDelete(instanceName);
     setIsLoading(false);
   };
 
@@ -125,6 +133,15 @@ export const InstanceCard = ({ instance, onConnect, onDisconnect, onDelete, onSh
             )}
             Atualizar Status
           </Button>
+          <Button
+            onClick={() => setShowDeleteDialog(true)}
+            disabled={isLoading}
+            size="sm"
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+          >
+            Excluir
+          </Button>
         </div>
       </CardContent>
       
@@ -140,6 +157,23 @@ export const InstanceCard = ({ instance, onConnect, onDisconnect, onDelete, onSh
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={handleDisconnect} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Desconectar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir a instância "{instanceName}"? Esta ação não pode ser desfeita e você perderá todos os dados associados a esta instância.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

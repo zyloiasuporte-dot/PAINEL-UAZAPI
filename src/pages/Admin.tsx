@@ -18,6 +18,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { CreateInstanceDialog } from "@/components/CreateInstanceDialog";
 import { Loader2, LogOut, Trash2, Plus, Home } from "lucide-react";
 
@@ -41,6 +51,7 @@ export default function Admin() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [instances, setInstances] = useState<Record<string, Instance[]>>({});
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; instanceName: string }>({ open: false, instanceName: "" });
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -150,7 +161,7 @@ export default function Admin() {
     }
   };
 
-  const handleDeleteInstance = async (instanceName: string) => {
+  const handleDeleteInstance = async () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
@@ -158,7 +169,7 @@ export default function Admin() {
       const response = await supabase.functions.invoke("evolution-api", {
         body: {
           action: "delete",
-          instanceName,
+          instanceName: deleteDialog.instanceName,
           userId: session.user.id,
         },
       });
@@ -170,6 +181,7 @@ export default function Admin() {
         description: "Instância removida com sucesso",
       });
 
+      setDeleteDialog({ open: false, instanceName: "" });
       await fetchUsers();
     } catch (error) {
       console.error("Error deleting instance:", error);
@@ -178,6 +190,7 @@ export default function Admin() {
         description: "Não foi possível remover a instância",
         variant: "destructive",
       });
+      setDeleteDialog({ open: false, instanceName: "" });
     }
   };
 
@@ -190,6 +203,31 @@ export default function Admin() {
     setSelectedUserId(null);
     fetchUsers();
   };
+
+  // Realtime subscription for instances updates
+  useEffect(() => {
+    if (loading) return;
+
+    const channel = supabase
+      .channel('admin-instances-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'instances'
+        },
+        () => {
+          console.log('Instance changed, refreshing admin panel...');
+          fetchUsers();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [loading]);
 
   if (loading) {
     return (
@@ -299,7 +337,7 @@ export default function Admin() {
                                   size="sm"
                                   variant="ghost"
                                   onClick={() =>
-                                    handleDeleteInstance(instance.instance_name)
+                                    setDeleteDialog({ open: true, instanceName: instance.instance_name })
                                   }
                                 >
                                   <Trash2 className="h-3 w-3 text-destructive" />
@@ -329,6 +367,23 @@ export default function Admin() {
         userId={selectedUserId === "NEW_USER" ? undefined : selectedUserId}
         isAdminMode={selectedUserId === "NEW_USER"}
       />
+
+      <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir a instância "{deleteDialog.instanceName}"? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteInstance} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

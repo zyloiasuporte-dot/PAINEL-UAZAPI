@@ -68,6 +68,32 @@ const Index = () => {
     }
   }, [userRole, navigate]);
 
+  // Realtime subscription for instances updates
+  useEffect(() => {
+    if (!user || userRole !== 'client') return;
+
+    const channel = supabase
+      .channel('instances-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'instances',
+          filter: `user_id=eq.${user.id}`
+        },
+        () => {
+          console.log('Instance changed, refreshing...');
+          fetchInstances();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, userRole]);
+
   const fetchUserRole = async () => {
     if (!user) return;
     

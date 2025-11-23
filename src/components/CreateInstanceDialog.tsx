@@ -35,9 +35,6 @@ export const CreateInstanceDialog = ({
   const [instanceName, setInstanceName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [instanceNumber, setInstanceNumber] = useState("");
-  const [token, setToken] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
@@ -49,25 +46,6 @@ export const CreateInstanceDialog = ({
     if (!instanceName.trim()) return;
     
     if (isAdminMode) {
-      // Validate full name
-      if (!fullName.trim()) {
-        toast({
-          title: "Campo obrigatório",
-          description: "Nome do usuário é obrigatório",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      if (fullName.trim().length > 100) {
-        toast({
-          title: "Nome muito longo",
-          description: "Nome do usuário deve ter no máximo 100 caracteres",
-          variant: "destructive",
-        });
-        return;
-      }
-
       // Validate email
       if (!email.trim()) {
         toast({
@@ -98,44 +76,6 @@ export const CreateInstanceDialog = ({
         return;
       }
 
-      // Validate instance number
-      if (!instanceNumber.trim()) {
-        toast({
-          title: "Campo obrigatório",
-          description: "Número da instância é obrigatório",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      if (instanceNumber.trim().length > 20) {
-        toast({
-          title: "Número muito longo",
-          description: "Número da instância deve ter no máximo 20 caracteres",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      // Validate token
-      if (!token.trim()) {
-        toast({
-          title: "Campo obrigatório",
-          description: "Token da instância é obrigatório",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      if (token.trim().length > 255) {
-        toast({
-          title: "Token muito longo",
-          description: "Token da instância deve ter no máximo 255 caracteres",
-          variant: "destructive",
-        });
-        return;
-      }
-
       // Validate instance name length
       if (instanceName.trim().length > 50) {
         toast({
@@ -161,10 +101,7 @@ export const CreateInstanceDialog = ({
             email: email.trim(),
             password: password,
             options: {
-              emailRedirectTo: `${window.location.origin}/`,
-              data: {
-                full_name: fullName.trim()
-              }
+              emailRedirectTo: `${window.location.origin}/`
             }
           });
 
@@ -215,65 +152,41 @@ export const CreateInstanceDialog = ({
           instanceName: instanceName.trim(),
           qrcode: true,
           userId: targetUserId,
-          instanceNumber: isAdminMode ? instanceNumber.trim() : undefined,
-          token: isAdminMode ? token.trim() : undefined,
         };
 
-        console.log("=== FRONTEND: Calling evolution-api / or direct insert (admin) ===");
+        console.log("=== FRONTEND: Calling evolution-api ===");
         console.log("Payload:", requestPayload);
 
-        if (isAdminMode) {
-          // Admin mode: we already have instance_number and token, just save instance in DB
-          const { error: insertError } = await supabase
-            .from("instances")
-            .insert({
-              user_id: targetUserId,
-              instance_name: instanceName.trim(),
-              instance_number: instanceNumber.trim(),
-              token: token.trim(),
-            });
+        const response = await supabase.functions.invoke("evolution-api", {
+          body: requestPayload,
+        });
 
-          if (insertError) {
-            console.error("Error inserting instance for admin:", insertError);
-            toast({
-              title: "Erro ao criar instância",
-              description: insertError.message || "Não foi possível salvar a instância no banco.",
-              variant: "destructive",
-            });
-            throw insertError;
-          }
-        } else {
-          const response = await supabase.functions.invoke("evolution-api", {
-            body: requestPayload,
+        console.log("=== FRONTEND: evolution-api response ===");
+        console.log("Response data:", response.data);
+        console.log("Response error:", response.error);
+
+        if (response.error) {
+          console.error("Evolution API error:", response.error);
+          
+          const errorMessage = response.error?.message || 
+                              (typeof response.error === "string" ? response.error : "Verifique os dados da instância e tente novamente.");
+          
+          toast({
+            title: "Erro ao criar instância",
+            description: errorMessage,
+            variant: "destructive",
           });
+          throw response.error;
+        }
 
-          console.log("=== FRONTEND: evolution-api response ===");
-          console.log("Response data:", response.data);
-          console.log("Response error:", response.error);
-
-          if (response.error) {
-            console.error("Evolution API error:", response.error);
-            
-            const errorMessage = response.error?.message || 
-                                (typeof response.error === "string" ? response.error : "Verifique os dados da instância e tente novamente.");
-            
-            toast({
-              title: "Erro ao criar instância",
-              description: errorMessage,
-              variant: "destructive",
-            });
-            throw response.error;
-          }
-
-          if (response.data?.error) {
-            console.error("Evolution API returned error in data:", response.data.error);
-            toast({
-              title: "Erro ao criar instância",
-              description: response.data.error,
-              variant: "destructive",
-            });
-            throw new Error(response.data.error);
-          }
+        if (response.data?.error) {
+          console.error("Evolution API returned error in data:", response.data.error);
+          toast({
+            title: "Erro ao criar instância",
+            description: response.data.error,
+            variant: "destructive",
+          });
+          throw new Error(response.data.error);
         }
 
         toast({
@@ -291,9 +204,6 @@ export const CreateInstanceDialog = ({
       setInstanceName("");
       setEmail("");
       setPassword("");
-      setFullName("");
-      setInstanceNumber("");
-      setToken("");
       setOpen(false);
     } catch (error: any) {
       console.error("Error creating instance:", error);
@@ -336,17 +246,6 @@ export const CreateInstanceDialog = ({
           {isAdminMode && (
             <>
               <div className="space-y-2">
-                <Label htmlFor="fullName">Nome do Usuário (Barbearia)</Label>
-                <Input
-                  id="fullName"
-                  type="text"
-                  placeholder="Ex: Barbearia Estilo"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  maxLength={100}
-                />
-              </div>
-              <div className="space-y-2">
                 <Label htmlFor="email">E-mail</Label>
                 <Input
                   id="email"
@@ -376,28 +275,6 @@ export const CreateInstanceDialog = ({
                   maxLength={50}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="instanceNumber">Número da Instância</Label>
-                <Input
-                  id="instanceNumber"
-                  type="text"
-                  placeholder="Ex: 5511999999999"
-                  value={instanceNumber}
-                  onChange={(e) => setInstanceNumber(e.target.value)}
-                  maxLength={20}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="token">Token da Instância</Label>
-                <Input
-                  id="token"
-                  type="text"
-                  placeholder="Token de acesso da API"
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                  maxLength={255}
-                />
-              </div>
             </>
           )}
           {!isAdminMode && (
@@ -418,7 +295,7 @@ export const CreateInstanceDialog = ({
             disabled={
               !instanceName.trim() || 
               isLoading || 
-              (isAdminMode && (!email.trim() || !password.trim() || !fullName.trim() || !instanceNumber.trim() || !token.trim()))
+              (isAdminMode && (!email.trim() || !password.trim()))
             }
             className="w-full"
           >

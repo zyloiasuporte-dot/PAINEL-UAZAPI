@@ -131,18 +131,46 @@ serve(async (req) => {
           console.error("CREATE: Failed to parse Evolution API response JSON:", e);
         }
         
+        // Extract instance_number and token from Evolution API response
+        let extractedNumber: string | null = null;
+        let extractedToken: string | null = null;
+
+        if (instanceData && response.ok) {
+          // Try different response structures from Evolution API
+          extractedNumber = 
+            instanceData?.instance?.number || 
+            instanceData?.number || 
+            instanceData?.instance?.instanceNumber || 
+            null;
+          
+          extractedToken = 
+            instanceData?.instance?.token || 
+            instanceData?.token || 
+            instanceData?.hash?.apikey || 
+            instanceData?.apikey ||
+            null;
+          
+          console.log("CREATE: Extracted from Evolution API:", { 
+            number: extractedNumber, 
+            token: extractedToken 
+          });
+        }
+        
         // Always try to save instance to database, even if Evolution API fails
         const instanceDbData: any = {
           user_id: userId,
           instance_name: instanceName,
         };
         
-        if (instanceNumber) {
-          instanceDbData.instance_number = instanceNumber;
+        // Use extracted values from Evolution API, or fallback to passed parameters
+        if (extractedNumber || instanceNumber) {
+          instanceDbData.instance_number = extractedNumber || instanceNumber;
         }
-        if (token) {
-          instanceDbData.token = token;
+        if (extractedToken || token) {
+          instanceDbData.token = extractedToken || token;
         }
+
+        console.log("CREATE: Final data to save in DB:", instanceDbData);
         
         console.log("CREATE: Saving instance to database:", instanceDbData);
         

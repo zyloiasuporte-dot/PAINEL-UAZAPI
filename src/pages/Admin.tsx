@@ -44,6 +44,7 @@ interface Instance {
   instance_name: string;
   user_id: string;
   created_at: string;
+  connectionStatus?: string;
 }
 
 export default function Admin() {
@@ -132,7 +133,7 @@ export default function Admin() {
       console.log("Loaded users with roles:", usersData);
       setUsers(usersData);
 
-      // Fetch all instances
+      // Fetch all instances from database
       const { data: instancesData, error: instancesError } = await supabase
         .from("instances")
         .select("*")
@@ -140,16 +141,36 @@ export default function Admin() {
 
       if (instancesError) throw instancesError;
 
-      // Group instances by user_id
+      // Fetch status for all instances from Evolution API
+      const { data: evolutionData, error: evolutionError } = await supabase.functions.invoke("evolution-api", {
+        body: { action: "list" }
+      });
+
+      if (evolutionError) {
+        console.error("Error fetching Evolution API status:", evolutionError);
+      }
+
+      // Create a map of instance status from Evolution API
+      const statusMap: Record<string, string> = {};
+      if (evolutionData && Array.isArray(evolutionData)) {
+        evolutionData.forEach((inst: any) => {
+          statusMap[inst.name] = inst.connectionStatus;
+        });
+      }
+
+      // Group instances by user_id and add connection status
       const instancesByUser: Record<string, Instance[]> = {};
       instancesData.forEach((instance) => {
         if (!instancesByUser[instance.user_id]) {
           instancesByUser[instance.user_id] = [];
         }
-        instancesByUser[instance.user_id].push(instance);
+        instancesByUser[instance.user_id].push({
+          ...instance,
+          connectionStatus: statusMap[instance.instance_name] || 'close'
+        });
       });
 
-      console.log("Loaded instances by user:", instancesByUser);
+      console.log("Loaded instances by user with status:", instancesByUser);
       setInstances(instancesByUser);
     } catch (error) {
       console.error("Error fetching users:", error);
@@ -293,7 +314,7 @@ export default function Admin() {
               <TableBody>
                 {users.map((user) => {
                   const userInstances = instances[user.user_id] || [];
-                  const hasConnectedInstance = userInstances.some(inst => inst.instance_name);
+                  const hasConnectedInstance = userInstances.some(inst => inst.connectionStatus === 'open');
                   return (
                     <TableRow key={user.id}>
                       <TableCell className="font-medium">
@@ -330,9 +351,18 @@ export default function Admin() {
                                 key={instance.id}
                                 className="flex items-center justify-between gap-2 p-2 bg-muted/50 rounded"
                               >
-                                <span className="text-sm">
-                                  {instance.instance_name}
-                                </span>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm">
+                                    {instance.instance_name}
+                                  </span>
+                                  <span className={`px-2 py-0.5 rounded text-xs ${
+                                    instance.connectionStatus === 'open'
+                                      ? "bg-green-500/10 text-green-500" 
+                                      : "bg-red-500/10 text-red-500"
+                                  }`}>
+                                    {instance.connectionStatus === 'open' ? "Conectado" : "Desconectado"}
+                                  </span>
+                                </div>
                                 <Button
                                   size="sm"
                                   variant="ghost"

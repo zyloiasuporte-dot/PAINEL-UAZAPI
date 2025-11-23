@@ -29,7 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { CreateInstanceDialog } from "@/components/CreateInstanceDialog";
-import { Loader2, LogOut, Trash2, Plus, Home } from "lucide-react";
+import { Loader2, LogOut, Trash2, Plus } from "lucide-react";
 
 interface UserProfile {
   id: string;
@@ -259,23 +259,26 @@ export default function Admin() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-8">
+    <div className="min-h-screen bg-background p-4 md:p-8">
       <div className="max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
+        <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-6 md:mb-8">
           <div>
-            <h1 className="text-4xl font-bold text-foreground">
+            <h1 className="text-xl md:text-4xl font-bold text-foreground">
               Minhas instâncias Zylo
             </h1>
-            <p className="text-muted-foreground mt-2">
+            <p className="text-muted-foreground mt-1 text-sm md:text-base hidden md:block">
               Gerencie usuários e instâncias
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button onClick={() => navigate("/")} variant="outline">
-              <Home className="h-4 w-4 mr-2" />
-              Dashboard
+          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2 w-full md:w-auto">
+            <Button
+              onClick={() => setSelectedUserId("NEW_USER")}
+              className="bg-primary hover:bg-primary/90 w-full md:w-auto"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Adicionar Novo Usuário e Instância
             </Button>
-            <Button onClick={handleLogout} variant="outline">
+            <Button onClick={handleLogout} variant="outline" className="w-full md:w-auto">
               <LogOut className="h-4 w-4 mr-2" />
               Sair
             </Button>
@@ -284,24 +287,13 @@ export default function Admin() {
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Usuários e Instâncias</CardTitle>
-                <CardDescription>
-                  Lista de todos os usuários e suas instâncias
-                </CardDescription>
-              </div>
-              <Button
-                onClick={() => setSelectedUserId("NEW_USER")}
-                className="bg-primary hover:bg-primary/90"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Adicionar Novo Usuário e Instância
-              </Button>
-            </div>
+            <CardTitle className="text-lg md:text-2xl">Usuários e Instâncias</CardTitle>
+            <CardDescription className="text-sm">
+              Lista de todos os usuários e suas instâncias
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <Table>
+          <CardContent className="overflow-x-auto">
+            <Table className="min-w-[640px]">
               <TableHeader>
                 <TableRow>
                   <TableHead>Nome</TableHead>
@@ -355,11 +347,12 @@ export default function Admin() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
+                                  className="min-h-[44px] min-w-[44px]"
                                   onClick={() =>
                                     setDeleteDialog({ open: true, instanceName: instance.instance_name })
                                   }
                                 >
-                                  <Trash2 className="h-3 w-3 text-destructive" />
+                                  <Trash2 className="h-4 w-4 text-destructive" />
                                 </Button>
                               </div>
                             ))}

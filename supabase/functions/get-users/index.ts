@@ -12,12 +12,6 @@ serve(async (req) => {
   }
 
   try {
-    // Initialize Supabase client with service role
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    );
-
     // Get the requesting user's ID from the auth header
     const authHeader = req.headers.get('authorization');
     console.log('Auth header present:', !!authHeader);
@@ -30,11 +24,21 @@ serve(async (req) => {
       );
     }
 
+    // Create client with anon key to verify the user token
+    const supabaseClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      {
+        global: {
+          headers: {
+            Authorization: authHeader
+          }
+        }
+      }
+    );
+
     // Verify the user is authenticated
-    const token = authHeader.replace('Bearer ', '');
-    console.log('Token extracted, length:', token.length);
-    
-    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
     
     if (userError) {
       console.error('Error getting user:', userError);
@@ -45,7 +49,7 @@ serve(async (req) => {
     }
     
     if (!user) {
-      console.error('No user found for token');
+      console.error('No user found');
       return new Response(
         JSON.stringify({ error: 'User not found' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -54,7 +58,7 @@ serve(async (req) => {
     
     console.log('User authenticated:', user.id);
 
-    // Check if user has admin role
+    // Check if user has admin role using regular client (RLS will apply)
     const { data: roleData } = await supabaseClient
       .from('user_roles')
       .select('role')
@@ -69,8 +73,14 @@ serve(async (req) => {
       );
     }
 
+    // Create admin client for privileged operations
+    const supabaseAdmin = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    );
+
     // Fetch all users from auth
-    const { data: authData, error: authError } = await supabaseClient.auth.admin.listUsers();
+    const { data: authData, error: authError } = await supabaseAdmin.auth.admin.listUsers();
     
     if (authError) {
       console.error("Error fetching auth users:", authError);
@@ -80,14 +90,14 @@ serve(async (req) => {
     const authUsers = authData?.users || [];
 
     // Fetch all profiles
-    const { data: profilesData, error: profilesError } = await supabaseClient
+    const { data: profilesData, error: profilesError } = await supabaseAdmin
       .from("profiles")
       .select("id, user_id, full_name");
 
     if (profilesError) throw profilesError;
 
     // Fetch all roles
-    const { data: rolesData, error: rolesError } = await supabaseClient
+    const { data: rolesData, error: rolesError } = await supabaseAdmin
       .from("user_roles")
       .select("user_id, role");
 

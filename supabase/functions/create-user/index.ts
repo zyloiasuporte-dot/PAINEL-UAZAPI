@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import * as jose from "https://deno.land/x/jose@v5.2.0/index.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -23,16 +24,22 @@ serve(async (req) => {
       throw new Error("Missing authorization header");
     }
 
-    // Create Supabase client with Auth context from the request
-    const supabaseClient = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-      {
-        global: {
-          headers: { Authorization: authHeader },
-        },
+    // Decode JWT to extract user ID
+    const jwt = authHeader.replace('Bearer ', '');
+    let userId: string;
+
+    try {
+      const decoded = jose.decodeJwt(jwt);
+      userId = decoded.sub as string;
+      
+      if (!userId) {
+        throw new Error("Invalid JWT: missing user ID");
       }
-    );
+      console.log("Decoded user ID from JWT:", userId);
+    } catch (e) {
+      console.error("Error decoding JWT:", e);
+      throw new Error("Invalid authorization token");
+    }
 
     // Create Supabase client with service role for admin operations
     const supabaseAdmin = createClient(
@@ -46,20 +53,9 @@ serve(async (req) => {
       }
     );
 
-    // Extract token and get user
-    const token = authHeader.replace('Bearer ', '');
-    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
-    
-    if (userError || !user) {
-      console.error("Error getting user from JWT:", userError);
-      throw new Error("Unauthorized");
-    }
-
-    console.log("Current user ID:", user.id);
-
     // Verify the user is an admin using RPC
-    const { data: hasAdminRole, error: roleError } = await supabaseClient.rpc('has_role', {
-      _user_id: user.id,
+    const { data: hasAdminRole, error: roleError } = await supabaseAdmin.rpc('has_role', {
+      _user_id: userId,
       _role: 'admin'
     });
 
@@ -95,8 +91,8 @@ serve(async (req) => {
 
     console.log("[create-user] Creating user with email:", email);
 
-    // Create the user using Admin API (this won't auto-login)
-    console.log('[create-user] Calling admin.createUser...');
+    // Create the user using Admin API
+    console.log('[create-user] Calling admin.createUser with email:', email);
     const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
       email: email.trim(),
       password: password,

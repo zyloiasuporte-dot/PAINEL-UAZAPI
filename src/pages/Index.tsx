@@ -200,13 +200,14 @@ const Index = () => {
 
   const handleLogout = async () => {
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      navigate("/auth");
+      // Sign out always clears local session, even if server returns error
+      await supabase.auth.signOut();
     } catch (error) {
+      // Only log errors, don't show to user
       console.error('Error signing out:', error);
-      toast.error('Erro ao sair');
     }
+    // Always redirect after signOut
+    navigate("/auth");
   };
 
   if (authLoading) {

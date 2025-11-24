@@ -238,7 +238,10 @@ export default function Admin() {
           </div>
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2 w-full md:w-auto">
             <Button
-              onClick={() => setSelectedUserId("NEW_USER")}
+              onClick={() => {
+                console.log('[Admin] Clicou em "Adicionar Novo Usuário e Instância" - setando selectedUserId para NEW_USER');
+                setSelectedUserId("NEW_USER");
+              }}
               className="bg-primary hover:bg-primary/90 w-full md:w-auto"
             >
               <Plus className="h-4 w-4 mr-2" />
@@ -353,7 +356,12 @@ export default function Admin() {
 
       <CreateInstanceDialog
         open={!!selectedUserId}
-        onOpenChange={(open) => !open && setSelectedUserId(null)}
+        onOpenChange={(open) => {
+          console.log('[Admin] CreateInstanceDialog onOpenChange chamado:', { open, selectedUserId });
+          if (!open) {
+            setSelectedUserId(null);
+          }
+        }}
         onInstanceCreated={handleInstanceCreated}
         userId={selectedUserId === "NEW_USER" ? undefined : selectedUserId}
         isAdminMode={selectedUserId === "NEW_USER"}

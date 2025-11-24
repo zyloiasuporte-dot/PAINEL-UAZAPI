@@ -29,13 +29,20 @@ const Index = () => {
   const [qrCodeDialog, setQrCodeDialog] = useState({ open: false, qrCode: null as string | null, instanceName: "" });
 
   useEffect(() => {
+    let isMounted = true;
+
     // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
+        console.log('[Index] Auth state changed:', event, session?.user?.id);
+        
+        if (!isMounted) return;
+        
         setSession(session);
         setUser(session?.user ?? null);
         
         if (!session) {
+          console.log('[Index] No session, redirecting to /auth');
           navigate("/auth");
         }
       }
@@ -43,15 +50,23 @@ const Index = () => {
 
     // Check for existing session
     supabase.auth.getSession().then(({ data: { session } }) => {
+      console.log('[Index] Initial session check:', session?.user?.id);
+      
+      if (!isMounted) return;
+      
       setSession(session);
       setUser(session?.user ?? null);
       
       if (!session) {
+        console.log('[Index] No initial session, redirecting to /auth');
         navigate("/auth");
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
   }, [navigate]);
 
   useEffect(() => {
@@ -61,9 +76,15 @@ const Index = () => {
   }, [user]);
 
   useEffect(() => {
+    if (!userRole) return;
+    
+    console.log('[Index] Role loaded, processing:', userRole);
+    
     if (userRole === 'admin') {
+      console.log('[Index] Admin detected, redirecting to /admin');
       navigate('/admin');
     } else if (userRole === 'client') {
+      console.log('[Index] Client detected, fetching instances');
       fetchInstances();
     }
   }, [userRole, navigate]);
@@ -97,6 +118,8 @@ const Index = () => {
   const fetchUserRole = async () => {
     if (!user) return;
     
+    console.log('[Index] Fetching user role for:', user.id);
+    
     try {
       const { data: isAdmin, error } = await supabase.rpc('has_role', {
         _user_id: user.id,
@@ -104,9 +127,12 @@ const Index = () => {
       });
 
       if (error) throw error;
-      setUserRole(isAdmin ? 'admin' : 'client');
+      
+      const role = isAdmin ? 'admin' : 'client';
+      console.log('[Index] User role determined:', role);
+      setUserRole(role);
     } catch (error) {
-      console.error('Error fetching user role:', error);
+      console.error('[Index] Error fetching user role:', error);
       setUserRole('client');
     }
   };

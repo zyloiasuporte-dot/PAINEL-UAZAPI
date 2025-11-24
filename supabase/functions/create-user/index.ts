@@ -7,6 +7,8 @@ const corsHeaders = {
 };
 
 serve(async (req) => {
+  console.log('[create-user] Function invoked, method:', req.method);
+  
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -15,6 +17,8 @@ serve(async (req) => {
   try {
     // Get the authorization header
     const authHeader = req.headers.get("Authorization");
+    console.log('[create-user] Auth header present:', !!authHeader);
+    
     if (!authHeader) {
       throw new Error("Missing authorization header");
     }
@@ -77,6 +81,7 @@ serve(async (req) => {
 
     // Parse request body
     const { email, password } = await req.json();
+    console.log('[create-user] Request body parsed:', { email, passwordLength: password?.length });
 
     if (!email || !password) {
       throw new Error("Email and password are required");
@@ -93,9 +98,10 @@ serve(async (req) => {
       throw new Error("Password must be at least 6 characters");
     }
 
-    console.log("Creating user with email:", email);
+    console.log("[create-user] Creating user with email:", email);
 
     // Create the user using Admin API (this won't auto-login)
+    console.log('[create-user] Calling admin.createUser...');
     const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
       email: email.trim(),
       password: password,
@@ -103,7 +109,7 @@ serve(async (req) => {
     });
 
     if (createError) {
-      console.error("Error creating user:", createError);
+      console.error("[create-user] Error creating user:", createError);
       
       // Handle specific error cases
       if (createError.message.includes("already registered") || 
@@ -115,10 +121,11 @@ serve(async (req) => {
     }
 
     if (!newUser.user) {
+      console.error('[create-user] No user returned from creation');
       throw new Error("No user returned from creation");
     }
 
-    console.log("User created successfully:", newUser.user.id);
+    console.log("[create-user] User created successfully:", newUser.user.id);
 
     // Create profile for the new user
     const { error: profileError } = await supabaseAdmin
@@ -146,14 +153,18 @@ serve(async (req) => {
       // Note: Don't throw here, role assignment might fail if it already exists
     }
 
-    console.log("User setup completed for:", newUser.user.id);
+    console.log("[create-user] User setup completed for:", newUser.user.id);
 
     // Return the user ID for instance creation
+    const response = { 
+      userId: newUser.user.id,
+      email: newUser.user.email,
+    };
+    
+    console.log('[create-user] Returning success response:', response);
+    
     return new Response(
-      JSON.stringify({ 
-        userId: newUser.user.id,
-        email: newUser.user.email,
-      }),
+      JSON.stringify(response),
       { 
         headers: { 
           ...corsHeaders, 
@@ -163,7 +174,7 @@ serve(async (req) => {
       }
     );
   } catch (error) {
-    console.error("Error in create-user function:", error);
+    console.error("[create-user] Error in create-user function:", error);
     
     return new Response(
       JSON.stringify({ 

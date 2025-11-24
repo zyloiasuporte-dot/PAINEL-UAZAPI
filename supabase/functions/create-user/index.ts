@@ -35,17 +35,20 @@ serve(async (req) => {
       }
     );
 
-    // Extract JWT token from Authorization header
-    const token = authHeader.replace('Bearer ', '');
+    // Verify JWT using Supabase Auth API directly
+    const verifyResponse = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, {
+      headers: {
+        'Authorization': authHeader,
+        'apikey': Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+      },
+    });
 
-    // Verify JWT and get user using admin client
-    const { data: { user }, error: userError } = await supabaseAdmin.auth.getUser(token);
-    
-    if (userError || !user) {
-      console.error("Error getting user from JWT:", userError);
+    if (!verifyResponse.ok) {
+      console.error("Error verifying JWT, status:", verifyResponse.status);
       throw new Error("Unauthorized");
     }
 
+    const user = await verifyResponse.json();
     console.log("Current user ID:", user.id);
 
     // Verify the user is an admin using RPC with admin client

@@ -183,7 +183,13 @@ export const CreateInstanceDialog = ({
             throw new Error("Erro ao criar usuário");
           }
 
-          console.log("[CreateInstanceDialog] User created successfully with ID:", createUserData.userId);
+          const isExisting = createUserData.isExisting;
+          console.log("[CreateInstanceDialog] User " + (isExisting ? "found" : "created") + " successfully with ID:", createUserData.userId);
+          
+          if (isExisting) {
+            console.log("[CreateInstanceDialog] Reutilizando usuário existente");
+          }
+          
           targetUserId = createUserData.userId;
         } else {
           // Regular mode - get current session
@@ -241,7 +247,9 @@ export const CreateInstanceDialog = ({
         toast({
           title: "Sucesso!",
           description: isAdminMode 
-            ? "Usuário e instância criados com sucesso. O novo usuário já pode fazer login." 
+            ? (response.data?.isExisting 
+                ? "Instância criada para o usuário existente" 
+                : "Usuário e instância criados com sucesso")
             : "Instância criada com sucesso",
         });
 

@@ -35,25 +35,17 @@ serve(async (req) => {
       }
     );
 
-    // Create Supabase client with user's JWT for auth validation
-    const supabaseUser = createClient(
+    // Create Supabase client for auth validation
+    const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-      {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false,
-        },
-        global: {
-          headers: {
-            Authorization: authHeader,
-          },
-        },
-      }
+      Deno.env.get("SUPABASE_ANON_KEY") ?? ""
     );
 
+    // Extract JWT token from Authorization header
+    const jwt = authHeader.replace('Bearer ', '');
+
     // Get the current user from the JWT
-    const { data: { user }, error: userError } = await supabaseUser.auth.getUser();
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(jwt);
     
     if (userError || !user) {
       console.error("Error getting user from JWT:", userError);
@@ -63,7 +55,7 @@ serve(async (req) => {
     console.log("Current user ID:", user.id);
 
     // Verify the user is an admin using RPC
-    const { data: hasAdminRole, error: roleError } = await supabaseUser.rpc('has_role', {
+    const { data: hasAdminRole, error: roleError } = await supabaseClient.rpc('has_role', {
       _user_id: user.id,
       _role: 'admin'
     });

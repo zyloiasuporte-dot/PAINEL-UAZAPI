@@ -35,17 +35,21 @@ serve(async (req) => {
       }
     );
 
-    // Create Supabase client for auth validation
+    // Create Supabase client for auth validation with JWT in headers
     const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? ""
+      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+      {
+        global: {
+          headers: {
+            Authorization: authHeader,
+          },
+        },
+      }
     );
 
-    // Extract JWT token from Authorization header
-    const jwt = authHeader.replace('Bearer ', '');
-
     // Get the current user from the JWT
-    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(jwt);
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
     
     if (userError || !user) {
       console.error("Error getting user from JWT:", userError);

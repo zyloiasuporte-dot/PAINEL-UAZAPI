@@ -26,16 +26,16 @@ serve(async (req) => {
 
     // Decode JWT to extract user ID
     const jwt = authHeader.replace('Bearer ', '');
-    let userId: string;
+    let adminUserId: string;
 
     try {
       const decoded = jose.decodeJwt(jwt);
-      userId = decoded.sub as string;
+      adminUserId = decoded.sub as string;
       
-      if (!userId) {
+      if (!adminUserId) {
         throw new Error("Invalid JWT: missing user ID");
       }
-      console.log("Decoded user ID from JWT:", userId);
+      console.log("Decoded admin user ID from JWT:", adminUserId);
     } catch (e) {
       console.error("Error decoding JWT:", e);
       throw new Error("Invalid authorization token");
@@ -55,7 +55,7 @@ serve(async (req) => {
 
     // Verify the user is an admin using RPC
     const { data: hasAdminRole, error: roleError } = await supabaseAdmin.rpc('has_role', {
-      _user_id: userId,
+      _user_id: adminUserId,
       _role: 'admin'
     });
 
@@ -89,67 +89,74 @@ serve(async (req) => {
       throw new Error("Password must be at least 6 characters");
     }
 
-    console.log("[create-user] Creating user with email:", email);
+    console.log("[create-user] Checking if user exists with email:", email);
 
-    // Create the user using Admin API
-    console.log('[create-user] Calling admin.createUser with email:', email);
-    const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
-      email: email.trim(),
-      password: password,
-      email_confirm: true, // Auto-confirm email
-    });
+    // Check if user already exists
+    const { data: existingUsers } = await supabaseAdmin.auth.admin.listUsers();
+    const existingUser = existingUsers?.users?.find(u => u.email === email.trim());
 
-    if (createError) {
-      console.error("[create-user] Error creating user:", createError);
-      
-      // Handle specific error cases
-      if (createError.message.includes("already registered") || 
-          createError.message.includes("User already registered")) {
-        throw new Error("Este email já está cadastrado");
+    let userId: string;
+    
+    if (existingUser) {
+      console.log("[create-user] User already exists, using existing ID:", existingUser.id);
+      userId = existingUser.id;
+    } else {
+      console.log("[create-user] Creating new user with email:", email);
+
+      // Create the user using Admin API
+      const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
+        email: email.trim(),
+        password: password,
+        email_confirm: true, // Auto-confirm email
+      });
+
+      if (createError) {
+        console.error("[create-user] Error creating user:", createError);
+        throw new Error(createError.message || "Failed to create user");
       }
-      
-      throw new Error(createError.message || "Failed to create user");
+
+      if (!newUser.user) {
+        console.error('[create-user] No user returned from creation');
+        throw new Error("No user returned from creation");
+      }
+
+      console.log("[create-user] User created successfully:", newUser.user.id);
+      userId = newUser.user.id;
+
+      // Create profile for the new user
+      const { error: profileError } = await supabaseAdmin
+        .from("profiles")
+        .insert({
+          id: userId,
+          full_name: email.split('@')[0], // Use email username as default name
+        });
+
+      if (profileError) {
+        console.error("Error creating profile:", profileError);
+        // Note: Don't throw here, profile creation is not critical
+      }
+
+      // Assign 'client' role to the new user
+      const { error: roleInsertError } = await supabaseAdmin
+        .from("user_roles")
+        .insert({
+          user_id: userId,
+          role: 'client',
+        });
+
+      if (roleInsertError) {
+        console.error("Error assigning role:", roleInsertError);
+        // Note: Don't throw here, role assignment might fail if it already exists
+      }
     }
 
-    if (!newUser.user) {
-      console.error('[create-user] No user returned from creation');
-      throw new Error("No user returned from creation");
-    }
-
-    console.log("[create-user] User created successfully:", newUser.user.id);
-
-    // Create profile for the new user
-    const { error: profileError } = await supabaseAdmin
-      .from("profiles")
-      .insert({
-        id: newUser.user.id,
-        full_name: email.split('@')[0], // Use email username as default name
-      });
-
-    if (profileError) {
-      console.error("Error creating profile:", profileError);
-      // Note: Don't throw here, profile creation is not critical
-    }
-
-    // Assign 'client' role to the new user
-    const { error: roleInsertError } = await supabaseAdmin
-      .from("user_roles")
-      .insert({
-        user_id: newUser.user.id,
-        role: 'client',
-      });
-
-    if (roleInsertError) {
-      console.error("Error assigning role:", roleInsertError);
-      // Note: Don't throw here, role assignment might fail if it already exists
-    }
-
-    console.log("[create-user] User setup completed for:", newUser.user.id);
+    console.log("[create-user] User setup completed for:", userId);
 
     // Return the user ID for instance creation
     const response = { 
-      userId: newUser.user.id,
-      email: newUser.user.email,
+      userId: userId,
+      email: email.trim(),
+      isExisting: !!existingUser,
     };
     
     console.log('[create-user] Returning success response:', response);

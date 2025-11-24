@@ -43,6 +43,8 @@ export const CreateInstanceDialog = ({
   const isControlled = controlledOpen !== undefined;
 
   const handleCreate = async () => {
+    console.log('[CreateInstanceDialog] Starting handleCreate', { isAdminMode, instanceName, email });
+    
     if (!instanceName.trim()) return;
     
     if (isAdminMode) {
@@ -97,7 +99,7 @@ export const CreateInstanceDialog = ({
 
         // If admin mode, create user first using edge function
         if (isAdminMode) {
-          console.log("Creating user via create-user edge function...");
+          console.log("[CreateInstanceDialog] Admin mode: Creating user via edge function...");
           
           const { data: createUserData, error: createUserError } = await supabase.functions.invoke("create-user", {
             body: {
@@ -106,10 +108,10 @@ export const CreateInstanceDialog = ({
             }
           });
 
-          console.log("create-user response:", { data: createUserData, error: createUserError });
+          console.log("[CreateInstanceDialog] create-user response:", { data: createUserData, error: createUserError });
 
           if (createUserError) {
-            console.error("Error from create-user function:", createUserError);
+            console.error("[CreateInstanceDialog] Error from create-user function:", createUserError);
             toast({
               title: "Erro ao criar usuário",
               description: createUserError.message || "Não foi possível criar o usuário",
@@ -119,7 +121,7 @@ export const CreateInstanceDialog = ({
           }
 
           if (createUserData?.error) {
-            console.error("Error in create-user response:", createUserData.error);
+            console.error("[CreateInstanceDialog] Error in create-user response:", createUserData.error);
             
             // Handle specific error cases
             if (createUserData.error.includes("já está cadastrado")) {
@@ -139,6 +141,7 @@ export const CreateInstanceDialog = ({
           }
 
           if (!createUserData?.userId) {
+            console.error('[CreateInstanceDialog] No userId returned from create-user');
             toast({
               title: "Erro ao criar usuário",
               description: "Nenhum ID de usuário foi retornado",
@@ -147,7 +150,7 @@ export const CreateInstanceDialog = ({
             throw new Error("Erro ao criar usuário");
           }
 
-          console.log("User created successfully with ID:", createUserData.userId);
+          console.log("[CreateInstanceDialog] User created successfully with ID:", createUserData.userId);
           targetUserId = createUserData.userId;
         } else {
           // Regular mode - get current session
@@ -170,19 +173,16 @@ export const CreateInstanceDialog = ({
           userId: targetUserId,
         };
 
-        console.log("=== FRONTEND: Calling evolution-api ===");
-        console.log("Payload:", requestPayload);
+        console.log("[CreateInstanceDialog] Calling evolution-api with payload:", requestPayload);
 
         const response = await supabase.functions.invoke("evolution-api", {
           body: requestPayload,
         });
 
-        console.log("=== FRONTEND: evolution-api response ===");
-        console.log("Response data:", response.data);
-        console.log("Response error:", response.error);
+        console.log("[CreateInstanceDialog] evolution-api response:", { data: response.data, error: response.error });
 
         if (response.error) {
-          console.error("Evolution API error:", response.error);
+          console.error("[CreateInstanceDialog] Evolution API error:", response.error);
           
           const errorMessage = response.error?.message || 
                               (typeof response.error === "string" ? response.error : "Verifique os dados da instância e tente novamente.");
@@ -196,7 +196,7 @@ export const CreateInstanceDialog = ({
         }
 
         if (response.data?.error) {
-          console.error("Evolution API returned error in data:", response.data.error);
+          console.error("[CreateInstanceDialog] Evolution API returned error in data:", response.data.error);
           toast({
             title: "Erro ao criar instância",
             description: response.data.error,
@@ -222,7 +222,7 @@ export const CreateInstanceDialog = ({
       setPassword("");
       setOpen(false);
     } catch (error: any) {
-      console.error("Error creating instance:", error);
+      console.error("[CreateInstanceDialog] Error creating instance:", error);
       // Only show toast if we haven't already shown a specific error
       if (!error.message?.includes("já está cadastrado") && !error.message?.includes("criar usuário")) {
         toast({

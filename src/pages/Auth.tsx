@@ -62,6 +62,15 @@ const Auth = () => {
     e.preventDefault();
     setLoading(true);
 
+    // CRITICAL: Check if user is already logged in
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) {
+      console.log("User already logged in, preventing signup");
+      toast.error("Você já está logado. Faça logout primeiro.");
+      setLoading(false);
+      return;
+    }
+
     const formData = new FormData(e.currentTarget);
     const email = formData.get("signup-email") as string;
     const password = formData.get("signup-password") as string;

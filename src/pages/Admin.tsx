@@ -29,7 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { CreateInstanceDialog } from "@/components/CreateInstanceDialog";
-import { Loader2, LogOut, Trash2, Plus } from "lucide-react";
+import { Loader2, LogOut, Trash2, Plus, RefreshCw } from "lucide-react";
 
 interface UserProfile {
   id: string;
@@ -115,22 +115,26 @@ export default function Admin() {
   };
 
   const fetchUsers = async () => {
+    console.log("🔄 Starting fetchUsers...");
+    setLoading(true);
     try {
       // Call edge function to get users with emails
+      console.log("📞 Calling get-users edge function...");
       const { data: usersData, error: usersError } = await supabase.functions.invoke("get-users");
 
       if (usersError) {
-        console.error("Error fetching users:", usersError);
+        console.error("❌ Error fetching users from edge function:", usersError);
         throw usersError;
       }
 
       if (usersData?.error) {
-        console.error("Error from get-users function:", usersData.error);
+        console.error("❌ Error from get-users function response:", usersData.error);
         throw new Error(usersData.error);
       }
 
-      console.log("Loaded users with roles:", usersData);
-      setUsers(usersData);
+      console.log("✅ Successfully loaded users:", usersData?.length || 0, "users");
+      console.log("📊 Users data:", usersData);
+      setUsers(usersData || []);
 
       // Fetch all instances from database
       const { data: instancesData, error: instancesError } = await supabase
@@ -169,15 +173,17 @@ export default function Admin() {
         });
       });
 
-      console.log("Loaded instances by user with status:", instancesByUser);
+      console.log("✅ Loaded instances by user with status:", instancesByUser);
       setInstances(instancesByUser);
     } catch (error) {
-      console.error("Error fetching users:", error);
+      console.error("❌ Error in fetchUsers:", error);
       toast({
         title: "Erro",
-        description: "Não foi possível carregar os usuários",
+        description: error instanceof Error ? error.message : "Não foi possível carregar os usuários",
         variant: "destructive",
       });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -276,6 +282,19 @@ export default function Admin() {
             >
               <Plus className="h-4 w-4 mr-2" />
               Adicionar Novo Usuário e Instância
+            </Button>
+            <Button 
+              onClick={fetchUsers} 
+              variant="outline" 
+              className="w-full md:w-auto"
+              disabled={loading}
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4 mr-2" />
+              )}
+              Recarregar
             </Button>
             <Button onClick={handleLogout} variant="outline" className="w-full md:w-auto">
               <LogOut className="h-4 w-4 mr-2" />

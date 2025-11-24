@@ -31,6 +31,12 @@ export const CreateInstanceDialog = ({
   userId,
   isAdminMode = false,
 }: CreateInstanceDialogProps) => {
+  console.log('[CreateInstanceDialog] RENDERIZADO com props:', { 
+    controlledOpen, 
+    userId, 
+    isAdminMode 
+  });
+
   const [internalOpen, setInternalOpen] = useState(false);
   const [instanceName, setInstanceName] = useState("");
   const [email, setEmail] = useState("");
@@ -42,14 +48,36 @@ export const CreateInstanceDialog = ({
   const setOpen = onOpenChange || setInternalOpen;
   const isControlled = controlledOpen !== undefined;
 
+  console.log('[CreateInstanceDialog] Estado computado:', { 
+    open, 
+    isControlled, 
+    isAdminMode,
+    email,
+    password,
+    instanceName
+  });
+
   const handleCreate = async () => {
-    console.log('[CreateInstanceDialog] Starting handleCreate', { isAdminMode, instanceName, email });
+    console.log('[CreateInstanceDialog] ========== INICIANDO handleCreate ==========');
+    console.log('[CreateInstanceDialog] Estado atual:', { 
+      isAdminMode, 
+      instanceName, 
+      email, 
+      password: password ? '***' : '(vazio)',
+      userId 
+    });
     
-    if (!instanceName.trim()) return;
+    if (!instanceName.trim()) {
+      console.log('[CreateInstanceDialog] ERRO: Nome da instância vazio');
+      return;
+    }
     
     if (isAdminMode) {
+      console.log('[CreateInstanceDialog] Modo ADMIN detectado - validando email e senha...');
+      
       // Validate email
       if (!email.trim()) {
+        console.log('[CreateInstanceDialog] ERRO: Email vazio');
         toast({
           title: "Campo obrigatório",
           description: "Email é obrigatório",
@@ -60,6 +88,7 @@ export const CreateInstanceDialog = ({
 
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
+        console.log('[CreateInstanceDialog] ERRO: Email inválido:', email);
         toast({
           title: "Email inválido",
           description: "Por favor, insira um email válido",
@@ -70,6 +99,7 @@ export const CreateInstanceDialog = ({
 
       // Validate password
       if (!password.trim() || password.length < 6) {
+        console.log('[CreateInstanceDialog] ERRO: Senha inválida (tamanho:', password.length, ')');
         toast({
           title: "Senha inválida",
           description: "Senha deve ter no mínimo 6 caracteres",
@@ -80,6 +110,7 @@ export const CreateInstanceDialog = ({
 
       // Validate instance name length
       if (instanceName.trim().length > 50) {
+        console.log('[CreateInstanceDialog] ERRO: Nome da instância muito longo');
         toast({
           title: "Nome muito longo",
           description: "Nome da instância deve ter no máximo 50 caracteres",
@@ -87,6 +118,8 @@ export const CreateInstanceDialog = ({
         });
         return;
       }
+      
+      console.log('[CreateInstanceDialog] ✅ Validações OK - prosseguindo...');
     }
 
     setIsLoading(true);
@@ -257,6 +290,11 @@ export const CreateInstanceDialog = ({
               : "Digite o nome para sua nova instância WhatsApp"
             }
           </DialogDescription>
+          {isAdminMode && (
+            <div className="bg-primary/10 text-primary px-3 py-2 rounded text-sm mt-2">
+              🔧 Modo Admin Ativo - Criação de Usuário Habilitada
+            </div>
+          )}
         </DialogHeader>
         <div className="space-y-4 py-4">
           {isAdminMode && (
@@ -268,7 +306,10 @@ export const CreateInstanceDialog = ({
                   type="email"
                   placeholder="usuario@email.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    console.log('[CreateInstanceDialog] Email alterado:', e.target.value);
+                    setEmail(e.target.value);
+                  }}
                 />
               </div>
               <div className="space-y-2">
@@ -278,7 +319,10 @@ export const CreateInstanceDialog = ({
                   type="password"
                   placeholder="Mínimo 6 caracteres"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    console.log('[CreateInstanceDialog] Senha alterada:', e.target.value);
+                    setPassword(e.target.value);
+                  }}
                 />
               </div>
               <div className="space-y-2">
@@ -287,7 +331,10 @@ export const CreateInstanceDialog = ({
                   id="instanceName"
                   placeholder="Ex: WhatsApp Principal"
                   value={instanceName}
-                  onChange={(e) => setInstanceName(e.target.value)}
+                  onChange={(e) => {
+                    console.log('[CreateInstanceDialog] Nome da instância alterado:', e.target.value);
+                    setInstanceName(e.target.value);
+                  }}
                   maxLength={50}
                 />
               </div>
@@ -307,7 +354,10 @@ export const CreateInstanceDialog = ({
             </div>
           )}
           <Button
-            onClick={handleCreate}
+            onClick={() => {
+              console.log('[CreateInstanceDialog] Botão "Criar" clicado!');
+              handleCreate();
+            }}
             disabled={
               !instanceName.trim() || 
               isLoading || 

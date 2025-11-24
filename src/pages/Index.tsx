@@ -8,7 +8,6 @@ import { CreateInstanceDialog } from "@/components/CreateInstanceDialog";
 import { QRCodeDialog } from "@/components/QRCodeDialog";
 import { Loader2, RefreshCw, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 interface Instance {
   id: string;
@@ -26,7 +25,7 @@ const Index = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [qrCodeDialog, setQrCodeDialog] = useState({ open: false, qrCode: null as string | null, instanceName: "" });
 
-  // Redirect to auth if not logged in
+  // Redirect to auth if not logged in, redirect admins to admin panel
   useEffect(() => {
     if (authLoading) return;
     
@@ -35,11 +34,17 @@ const Index = () => {
       return;
     }
     
-    // If user is logged in, fetch instances (assume client)
+    // Redirect admins to admin panel
+    if (role === 'admin') {
+      navigate("/admin");
+      return;
+    }
+    
+    // If user is client, fetch instances
     if (user) {
       fetchInstances();
     }
-  }, [session, user, authLoading, navigate]);
+  }, [session, user, role, authLoading, navigate]);
 
   // Realtime subscription for instances updates
   useEffect(() => {
@@ -194,8 +199,14 @@ const Index = () => {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
-    navigate("/auth");
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      navigate("/auth");
+    } catch (error) {
+      console.error('Error signing out:', error);
+      toast.error('Erro ao sair');
+    }
   };
 
   if (authLoading) {
@@ -223,12 +234,13 @@ const Index = () => {
             </p>
           </div>
           <div className="flex items-center gap-4">
-            {role && (
-              <Badge variant={role === 'admin' ? 'default' : 'secondary'}>
-                {role === 'admin' ? 'Administrador' : 'Cliente'}
-              </Badge>
-            )}
-            <Button variant="outline" onClick={handleLogout}>
+            <Button 
+              variant="outline" 
+              onClick={(e) => {
+                e.preventDefault();
+                handleLogout();
+              }}
+            >
               <LogOut className="w-4 h-4 mr-2" />
               Sair
             </Button>

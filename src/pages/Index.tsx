@@ -23,27 +23,34 @@ const Index = () => {
   const { user, session, role, loading: authLoading } = useAuth();
   const [instances, setInstances] = useState<Instance[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [qrCodeDialog, setQrCodeDialog] = useState({ open: false, qrCode: null as string | null, instanceName: "" });
 
   // Redirect to auth if not logged in, redirect admins to admin panel
   useEffect(() => {
+    let mounted = true;
+    
     if (authLoading) return;
     
-    if (!session) {
-      navigate("/auth");
+    if (!session && mounted) {
+      navigate("/auth", { replace: true });
       return;
     }
     
     // Redirect admins to admin panel
-    if (role === 'admin') {
-      navigate("/admin");
+    if (role === 'admin' && mounted) {
+      navigate("/admin", { replace: true });
       return;
     }
     
     // If user is client, fetch instances
-    if (user) {
+    if (user && mounted) {
       fetchInstances();
     }
+
+    return () => {
+      mounted = false;
+    };
   }, [session, user, role, authLoading, navigate]);
 
   // Realtime subscription for instances updates
@@ -199,15 +206,18 @@ const Index = () => {
   };
 
   const handleLogout = async () => {
+    // Prevent multiple simultaneous logout attempts
+    if (isLoggingOut) return;
+    
+    setIsLoggingOut(true);
     try {
-      // Sign out always clears local session, even if server returns error
       await supabase.auth.signOut();
     } catch (error) {
-      // Only log errors, don't show to user
       console.error('Error signing out:', error);
+    } finally {
+      setIsLoggingOut(false);
     }
-    // Always redirect after signOut
-    navigate("/auth");
+    // Don't navigate here - let the useEffect handle it
   };
 
   if (authLoading) {
@@ -237,13 +247,20 @@ const Index = () => {
           <div className="flex items-center gap-4">
             <Button 
               variant="outline" 
-              onClick={(e) => {
-                e.preventDefault();
-                handleLogout();
-              }}
+              onClick={handleLogout}
+              disabled={isLoggingOut}
             >
-              <LogOut className="w-4 h-4 mr-2" />
-              Sair
+              {isLoggingOut ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saindo...
+                </>
+              ) : (
+                <>
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Sair
+                </>
+              )}
             </Button>
           </div>
         </div>

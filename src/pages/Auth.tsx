@@ -12,14 +12,19 @@ import logo from "@/assets/logo.png";
 
 const Auth = () => {
   const navigate = useNavigate();
-  const { session, loading: authLoading, roleLoading } = useAuth();
+  const { session, role, loading: authLoading, roleLoading } = useAuth();
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (session && !authLoading && !roleLoading) {
-      navigate("/");
+      // Redirect based on role - wait for role to load
+      if (role === 'admin') {
+        navigate("/admin");
+      } else {
+        navigate("/");
+      }
     }
-  }, [session, authLoading, roleLoading, navigate]);
+  }, [session, authLoading, roleLoading, role, navigate]);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

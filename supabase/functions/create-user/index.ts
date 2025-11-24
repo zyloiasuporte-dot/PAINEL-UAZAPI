@@ -100,6 +100,48 @@ serve(async (req) => {
     if (existingUser) {
       console.log("[create-user] User already exists, using existing ID:", existingUser.id);
       userId = existingUser.id;
+
+      // Ensure profile exists for existing user
+      const { data: existingProfile } = await supabaseAdmin
+        .from("profiles")
+        .select("id")
+        .eq("id", userId)
+        .single();
+
+      if (!existingProfile) {
+        console.log("[create-user] Creating missing profile for existing user");
+        const { error: profileError } = await supabaseAdmin
+          .from("profiles")
+          .insert({
+            id: userId,
+            full_name: email.split('@')[0],
+          });
+
+        if (profileError) {
+          console.error("Error creating profile for existing user:", profileError);
+        }
+      }
+
+      // Ensure role exists for existing user
+      const { data: existingRole } = await supabaseAdmin
+        .from("user_roles")
+        .select("id")
+        .eq("user_id", userId)
+        .single();
+
+      if (!existingRole) {
+        console.log("[create-user] Creating missing role for existing user");
+        const { error: roleError } = await supabaseAdmin
+          .from("user_roles")
+          .insert({
+            user_id: userId,
+            role: 'client',
+          });
+
+        if (roleError) {
+          console.error("Error creating role for existing user:", roleError);
+        }
+      }
     } else {
       console.log("[create-user] Creating new user with email:", email);
 

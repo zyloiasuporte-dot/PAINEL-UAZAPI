@@ -12,14 +12,14 @@ import logo from "@/assets/logo.png";
 
 const Auth = () => {
   const navigate = useNavigate();
-  const { session, loading: authLoading } = useAuth();
+  const { session, loading: authLoading, roleLoading } = useAuth();
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (session && !authLoading) {
+    if (session && !authLoading && !roleLoading) {
       navigate("/");
     }
-  }, [session, authLoading, navigate]);
+  }, [session, authLoading, roleLoading, navigate]);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

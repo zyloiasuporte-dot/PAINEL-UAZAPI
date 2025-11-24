@@ -9,6 +9,7 @@ interface AuthContextType {
   session: Session | null;
   role: UserRole;
   loading: boolean;
+  roleLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -16,6 +17,7 @@ const AuthContext = createContext<AuthContextType>({
   session: null,
   role: null,
   loading: true,
+  roleLoading: false,
 });
 
 export const useAuth = () => {
@@ -31,11 +33,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [role, setRole] = useState<UserRole>(null);
   const [loading, setLoading] = useState(true);
+  const [roleLoading, setRoleLoading] = useState(false);
 
   useEffect(() => {
     let mounted = true;
 
     const fetchRole = async (userId: string) => {
+      setRoleLoading(true);
       try {
         const { data, error } = await supabase.rpc("get_user_role", {
           _user_id: userId,
@@ -46,6 +50,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
       } catch (err) {
         console.error("Error fetching role:", err);
+      } finally {
+        if (mounted) {
+          setRoleLoading(false);
+        }
       }
     };
 
@@ -83,7 +91,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, session, role, loading }}>
+    <AuthContext.Provider value={{ user, session, role, loading, roleLoading }}>
       {children}
     </AuthContext.Provider>
   );

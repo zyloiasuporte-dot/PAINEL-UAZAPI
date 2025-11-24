@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import type { Session, User } from "@supabase/supabase-js";
 import { InstanceCard } from "@/components/InstanceCard";
 import { CreateInstanceDialog } from "@/components/CreateInstanceDialog";
 import { QRCodeDialog } from "@/components/QRCodeDialog";
-import { Loader2, RefreshCw, LogOut, Shield } from "lucide-react";
+import { Loader2, RefreshCw, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -21,77 +21,29 @@ interface Instance {
 
 const Index = () => {
   const navigate = useNavigate();
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [userRole, setUserRole] = useState<string | null>(null);
+  const { user, session, role, loading: authLoading } = useAuth();
   const [instances, setInstances] = useState<Instance[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [qrCodeDialog, setQrCodeDialog] = useState({ open: false, qrCode: null as string | null, instanceName: "" });
 
+  // Redirect to auth if not logged in
   useEffect(() => {
-    let isMounted = true;
-
-    // Set up auth state listener
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        console.log('[Index] Auth state changed:', event, session?.user?.id);
-        
-        if (!isMounted) return;
-        
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        if (!session) {
-          console.log('[Index] No session, redirecting to /auth');
-          navigate("/auth");
-        }
-      }
-    );
-
-    // Check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      console.log('[Index] Initial session check:', session?.user?.id);
-      
-      if (!isMounted) return;
-      
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (!session) {
-        console.log('[Index] No initial session, redirecting to /auth');
-        navigate("/auth");
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
-    };
-  }, [navigate]);
-
-  useEffect(() => {
-    if (user) {
-      fetchUserRole();
+    if (authLoading) return;
+    
+    if (!session) {
+      navigate("/auth");
+      return;
     }
-  }, [user]);
-
-  useEffect(() => {
-    if (!userRole) return;
     
-    console.log('[Index] Role loaded, processing:', userRole);
-    
-    if (userRole === 'admin') {
-      console.log('[Index] Admin detected, redirecting to /admin');
-      navigate('/admin');
-    } else if (userRole === 'client') {
-      console.log('[Index] Client detected, fetching instances');
+    // If user is logged in, fetch instances (assume client)
+    if (user) {
       fetchInstances();
     }
-  }, [userRole, navigate]);
+  }, [session, user, authLoading, navigate]);
 
   // Realtime subscription for instances updates
   useEffect(() => {
-    if (!user || userRole !== 'client') return;
+    if (!user) return;
 
     const channel = supabase
       .channel('instances-changes')
@@ -113,29 +65,7 @@ const Index = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, userRole]);
-
-  const fetchUserRole = async () => {
-    if (!user) return;
-    
-    console.log('[Index] Fetching user role for:', user.id);
-    
-    try {
-      const { data: isAdmin, error } = await supabase.rpc('has_role', {
-        _user_id: user.id,
-        _role: 'admin'
-      });
-
-      if (error) throw error;
-      
-      const role = isAdmin ? 'admin' : 'client';
-      console.log('[Index] User role determined:', role);
-      setUserRole(role);
-    } catch (error) {
-      console.error('[Index] Error fetching user role:', error);
-      setUserRole('client');
-    }
-  };
+  }, [user]);
 
   const fetchInstances = async () => {
     if (!user) return;
@@ -268,6 +198,14 @@ const Index = () => {
     navigate("/auth");
   };
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   if (!user) {
     return null;
   }
@@ -285,9 +223,9 @@ const Index = () => {
             </p>
           </div>
           <div className="flex items-center gap-4">
-            {userRole && (
-              <Badge variant={userRole === 'admin' ? 'default' : 'secondary'}>
-                {userRole === 'admin' ? 'Administrador' : 'Cliente'}
+            {role && (
+              <Badge variant={role === 'admin' ? 'default' : 'secondary'}>
+                {role === 'admin' ? 'Administrador' : 'Cliente'}
               </Badge>
             )}
             <Button variant="outline" onClick={handleLogout}>

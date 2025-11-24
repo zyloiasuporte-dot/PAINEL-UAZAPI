@@ -23,6 +23,17 @@ serve(async (req) => {
       throw new Error("Missing authorization header");
     }
 
+    // Create Supabase client with Auth context from the request
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+      {
+        global: {
+          headers: { Authorization: authHeader },
+        },
+      }
+    );
+
     // Create Supabase client with service role for admin operations
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
@@ -35,24 +46,19 @@ serve(async (req) => {
       }
     );
 
-    // Verify JWT using Supabase Auth API directly
-    const verifyResponse = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, {
-      headers: {
-        'Authorization': authHeader,
-        'apikey': Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-      },
-    });
-
-    if (!verifyResponse.ok) {
-      console.error("Error verifying JWT, status:", verifyResponse.status);
+    // Extract token and get user
+    const token = authHeader.replace('Bearer ', '');
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
+    
+    if (userError || !user) {
+      console.error("Error getting user from JWT:", userError);
       throw new Error("Unauthorized");
     }
 
-    const user = await verifyResponse.json();
     console.log("Current user ID:", user.id);
 
-    // Verify the user is an admin using RPC with admin client
-    const { data: hasAdminRole, error: roleError } = await supabaseAdmin.rpc('has_role', {
+    // Verify the user is an admin using RPC
+    const { data: hasAdminRole, error: roleError } = await supabaseClient.rpc('has_role', {
       _user_id: user.id,
       _role: 'admin'
     });

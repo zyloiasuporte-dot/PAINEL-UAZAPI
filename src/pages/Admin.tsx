@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -47,93 +48,72 @@ interface Instance {
 }
 
 export default function Admin() {
+  const navigate = useNavigate();
+  const { session, role, loading: authLoading } = useAuth();
+  const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [instances, setInstances] = useState<Record<string, Instance[]>>({});
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; instanceName: string }>({ open: false, instanceName: "" });
-  const navigate = useNavigate();
-  const { toast } = useToast();
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; instanceName: string }>({ 
+    open: false, 
+    instanceName: "" 
+  });
+  const redirectingRef = useRef(false);
 
+  // Redirect based on auth state and role
   useEffect(() => {
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (!session) {
-          navigate("/auth");
-          return;
-        }
-        
-        // Verify admin access when session changes
-        await verifyAdminAndLoad(session.user.id);
-      }
-    );
+    if (authLoading) return;
 
-    // THEN check for existing session
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) {
-        navigate("/auth");
-        return;
-      }
-      
-      await verifyAdminAndLoad(session.user.id);
-    });
-
-    return () => subscription.unsubscribe();
-  }, [navigate]);
-
-  const verifyAdminAndLoad = async (userId: string) => {
-    try {
-      const { data: isAdmin, error } = await supabase.rpc('has_role', {
-        _user_id: userId,
-        _role: 'admin'
-      });
-
-      if (error) {
-        console.error("Error checking admin role:", error);
-        throw error;
-      }
-
-      if (!isAdmin) {
-        toast({
-          title: "Acesso negado",
-          description: "Você não tem permissão para acessar esta página",
-          variant: "destructive",
-        });
-        navigate("/");
-        return;
-      }
-
-      // If admin, load users
-      await fetchUsers();
-    } catch (error) {
-      console.error("Error verifying admin access:", error);
+    if (!session && !redirectingRef.current) {
+      redirectingRef.current = true;
       navigate("/auth");
-    } finally {
-      setLoading(false);
+      return;
     }
-  };
+
+    if (session && role === "client" && !redirectingRef.current) {
+      redirectingRef.current = true;
+      navigate("/");
+      return;
+    }
+
+    if (session && role === "admin") {
+      fetchUsers();
+    }
+  }, [session, role, authLoading, navigate]);
+
+  // Realtime subscription for instances updates
+  useEffect(() => {
+    if (!session || role !== "admin") return;
+
+    const channel = supabase
+      .channel('admin-instances-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'instances'
+        },
+        () => {
+          fetchUsers();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [session, role]);
 
   const fetchUsers = async () => {
-    console.log("🔄 Starting fetchUsers...");
     setLoading(true);
     try {
-      // Call edge function to get users with emails
-      console.log("📞 Calling get-users edge function...");
       const { data: usersData, error: usersError } = await supabase.functions.invoke("get-users");
 
-      if (usersError) {
-        console.error("❌ Error fetching users from edge function:", usersError);
-        throw usersError;
-      }
+      if (usersError) throw usersError;
+      if (usersData?.error) throw new Error(usersData.error);
 
-      if (usersData?.error) {
-        console.error("❌ Error from get-users function response:", usersData.error);
-        throw new Error(usersData.error);
-      }
-
-      console.log("✅ Successfully loaded users:", usersData?.length || 0, "users");
-      console.log("📊 Users data:", usersData);
       setUsers(usersData || []);
 
       // Fetch all instances from database
@@ -173,10 +153,9 @@ export default function Admin() {
         });
       });
 
-      console.log("✅ Loaded instances by user with status:", instancesByUser);
       setInstances(instancesByUser);
     } catch (error) {
-      console.error("❌ Error in fetchUsers:", error);
+      console.error("Error in fetchUsers:", error);
       toast({
         title: "Erro",
         description: error instanceof Error ? error.message : "Não foi possível carregar os usuários",
@@ -230,37 +209,16 @@ export default function Admin() {
     fetchUsers();
   };
 
-  // Realtime subscription for instances updates
-  useEffect(() => {
-    if (loading) return;
-
-    const channel = supabase
-      .channel('admin-instances-changes')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'instances'
-        },
-        () => {
-          console.log('Instance changed, refreshing admin panel...');
-          fetchUsers();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [loading]);
-
-  if (loading) {
+  if (authLoading || (session && !role)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
+  }
+
+  if (!session) {
+    return null;
   }
 
   return (

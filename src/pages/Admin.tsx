@@ -49,7 +49,7 @@ interface Instance {
 
 export default function Admin() {
   const navigate = useNavigate();
-  const { session, role, loading: authLoading } = useAuth();
+  const { session, role, loading: authLoading, roleLoading } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -63,13 +63,16 @@ export default function Admin() {
 
   // Redirect based on auth state and role
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || roleLoading) return;
 
     if (!session && !redirectingRef.current) {
       redirectingRef.current = true;
       navigate("/auth");
       return;
     }
+
+    // Wait for role to be determined
+    if (session && role === null) return;
 
     if (session && role === "client" && !redirectingRef.current) {
       redirectingRef.current = true;
@@ -80,7 +83,7 @@ export default function Admin() {
     if (session && role === "admin") {
       fetchUsers();
     }
-  }, [session, role, authLoading, navigate]);
+  }, [session, role, authLoading, roleLoading, navigate]);
 
   // Realtime subscription for instances updates
   useEffect(() => {
@@ -209,7 +212,7 @@ export default function Admin() {
     fetchUsers();
   };
 
-  if (authLoading || (session && !role)) {
+  if (authLoading || roleLoading || (session && !role)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

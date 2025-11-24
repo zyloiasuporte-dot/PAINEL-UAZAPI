@@ -95,44 +95,60 @@ export const CreateInstanceDialog = ({
       } else {
         let targetUserId = userId;
 
-        // If admin mode, create user first
+        // If admin mode, create user first using edge function
         if (isAdminMode) {
-          const { data: authData, error: authError } = await supabase.auth.signUp({
-            email: email.trim(),
-            password: password,
-            options: {
-              emailRedirectTo: `${window.location.origin}/`
+          console.log("Creating user via create-user edge function...");
+          
+          const { data: createUserData, error: createUserError } = await supabase.functions.invoke("create-user", {
+            body: {
+              email: email.trim(),
+              password: password,
             }
           });
 
-          if (authError) {
-            if (authError.message.includes("already registered") || authError.message.includes("User already registered")) {
-              toast({
-                title: "Email já cadastrado",
-                description: "Este email já está em uso. Use outro ou peça reset de senha.",
-                variant: "destructive",
-              });
-              throw new Error("Este email já está cadastrado");
-            }
-            
+          console.log("create-user response:", { data: createUserData, error: createUserError });
+
+          if (createUserError) {
+            console.error("Error from create-user function:", createUserError);
             toast({
               title: "Erro ao criar usuário",
-              description: authError.message || "Não foi possível criar o usuário",
+              description: createUserError.message || "Não foi possível criar o usuário",
               variant: "destructive",
             });
-            throw authError;
+            throw createUserError;
           }
 
-          if (!authData.user) {
+          if (createUserData?.error) {
+            console.error("Error in create-user response:", createUserData.error);
+            
+            // Handle specific error cases
+            if (createUserData.error.includes("já está cadastrado")) {
+              toast({
+                title: "Email já cadastrado",
+                description: "Este email já está em uso. Use outro email.",
+                variant: "destructive",
+              });
+            } else {
+              toast({
+                title: "Erro ao criar usuário",
+                description: createUserData.error,
+                variant: "destructive",
+              });
+            }
+            throw new Error(createUserData.error);
+          }
+
+          if (!createUserData?.userId) {
             toast({
               title: "Erro ao criar usuário",
-              description: "Nenhum usuário foi retornado pelo sistema",
+              description: "Nenhum ID de usuário foi retornado",
               variant: "destructive",
             });
             throw new Error("Erro ao criar usuário");
           }
 
-          targetUserId = authData.user.id;
+          console.log("User created successfully with ID:", createUserData.userId);
+          targetUserId = createUserData.userId;
         } else {
           // Regular mode - get current session
           const { data: { session } } = await supabase.auth.getSession();

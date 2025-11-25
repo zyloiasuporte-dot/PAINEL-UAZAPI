@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { action, instanceName, qrcode, userId, instanceNumber, token } = await req.json();
+    const { action, instanceName, qrcode, userId, instanceNumber, token, number } = await req.json();
     const apiKey = Deno.env.get('EVOLUTION_API_KEY');
     const apiUrl = Deno.env.get('EVOLUTION_API_URL');
 
@@ -105,6 +105,7 @@ serve(async (req) => {
         
         const createPayload = {
           instanceName,
+          number,
           qrcode: qrcode !== false,
           integration: "WHATSAPP-BAILEYS"
         };
@@ -163,8 +164,9 @@ serve(async (req) => {
         };
         
         // Use extracted values from Evolution API, or fallback to passed parameters
-        if (extractedNumber || instanceNumber) {
-          instanceDbData.instance_number = extractedNumber || instanceNumber;
+        // Priority: number from request > extractedNumber > instanceNumber
+        if (number || extractedNumber || instanceNumber) {
+          instanceDbData.instance_number = number || extractedNumber || instanceNumber;
         }
         if (extractedToken || token) {
           instanceDbData.token = extractedToken || token;

@@ -39,6 +39,7 @@ export const CreateInstanceDialog = ({
 
   const [internalOpen, setInternalOpen] = useState(false);
   const [instanceName, setInstanceName] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -69,6 +70,18 @@ export const CreateInstanceDialog = ({
     
     if (!instanceName.trim()) {
       console.log('[CreateInstanceDialog] ERRO: Nome da instância vazio');
+      return;
+    }
+
+    // Validate phone number
+    const phoneRegex = /^\d{10,20}$/;
+    if (!phoneRegex.test(phoneNumber.trim())) {
+      console.log('[CreateInstanceDialog] ERRO: Número de telefone inválido');
+      toast({
+        title: "Número inválido",
+        description: "O telefone deve conter apenas números (10-20 dígitos)",
+        variant: "destructive",
+      });
       return;
     }
     
@@ -208,6 +221,7 @@ export const CreateInstanceDialog = ({
         const requestPayload = {
           action: "create",
           instanceName: instanceName.trim(),
+          number: phoneNumber.trim(),
           qrcode: true,
           userId: targetUserId,
         };
@@ -259,6 +273,7 @@ export const CreateInstanceDialog = ({
       }
 
       setInstanceName("");
+      setPhoneNumber("");
       setEmail("");
       setPassword("");
       setOpen(false);
@@ -346,20 +361,53 @@ export const CreateInstanceDialog = ({
                   maxLength={50}
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="phoneNumber">Número de Telefone</Label>
+                <Input
+                  id="phoneNumber"
+                  type="tel"
+                  placeholder="Ex: 5561999999999"
+                  value={phoneNumber}
+                  onChange={(e) => {
+                    console.log('[CreateInstanceDialog] Telefone alterado:', e.target.value);
+                    setPhoneNumber(e.target.value);
+                  }}
+                  maxLength={20}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Formato: código do país + DDD + número (sem espaços ou caracteres especiais)
+                </p>
+              </div>
             </>
           )}
           {!isAdminMode && (
-            <div className="space-y-2">
-              <Label htmlFor="instanceName">Nome da Instância</Label>
-              <Input
-                id="instanceName"
-                placeholder="Ex: WhatsApp Principal"
-                value={instanceName}
-                onChange={(e) => setInstanceName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleCreate()}
-                maxLength={50}
-              />
-            </div>
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="instanceName">Nome da Instância</Label>
+                <Input
+                  id="instanceName"
+                  placeholder="Ex: WhatsApp Principal"
+                  value={instanceName}
+                  onChange={(e) => setInstanceName(e.target.value)}
+                  maxLength={50}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="phoneNumber">Número de Telefone</Label>
+                <Input
+                  id="phoneNumber"
+                  type="tel"
+                  placeholder="Ex: 5561999999999"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleCreate()}
+                  maxLength={20}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Formato: código do país + DDD + número (sem espaços ou caracteres especiais)
+                </p>
+              </div>
+            </>
           )}
           <Button
             onClick={() => {
@@ -368,6 +416,7 @@ export const CreateInstanceDialog = ({
             }}
             disabled={
               !instanceName.trim() || 
+              !phoneNumber.trim() ||
               isLoading || 
               (isAdminMode && (!email.trim() || !password.trim()))
             }

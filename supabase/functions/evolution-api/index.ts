@@ -284,21 +284,37 @@ serve(async (req) => {
         
         // If Evolution API returned 404, treat as success (instance already gone)
         if (response.status === 404) {
+          console.log('Instance not found in Evolution API, but deleted from database');
           return new Response(
             JSON.stringify({ 
               status: 'SUCCESS', 
-              message: 'Instance deleted from database (not found in Evolution API)' 
+              error: false,
+              response: { message: 'Instance deleted from database' }
             }),
             { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
           );
         }
         
-        // For other non-ok responses, log but still return success since DB deletion worked
-        if (!response.ok) {
-          console.warn('Evolution API deletion failed but DB deletion succeeded:', response.status);
+        // If Evolution API succeeded, return success
+        if (response.ok) {
+          const evolutionData = await response.json();
+          console.log('Instance deleted successfully from both Evolution API and database');
+          return new Response(
+            JSON.stringify(evolutionData),
+            { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
         }
         
-        break;
+        // For other errors, log but still return success since DB deletion worked
+        console.warn('Evolution API deletion failed but DB deletion succeeded:', response.status);
+        return new Response(
+          JSON.stringify({ 
+            status: 'SUCCESS', 
+            error: false,
+            response: { message: 'Instance deleted from database (Evolution API error ignored)' }
+          }),
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
 
       default:
         return new Response(

@@ -261,19 +261,43 @@ serve(async (req) => {
           }
         }
         
-        // Delete instance
+        // Try to delete from Evolution API
         response = await fetch(`${apiUrl}/instance/delete/${instanceName}`, {
           method: 'DELETE',
           headers,
         });
         
-        // Delete from database
-        if (response.ok) {
-          await supabaseClient
-            .from('instances')
-            .delete()
-            .eq('instance_name', instanceName);
+        // Always delete from database, regardless of Evolution API response
+        // (instance might not exist in Evolution but still be in our DB)
+        const { error: deleteError } = await supabaseClient
+          .from('instances')
+          .delete()
+          .eq('instance_name', instanceName);
+        
+        if (deleteError) {
+          console.error('Error deleting from database:', deleteError);
+          return new Response(
+            JSON.stringify({ error: 'Failed to delete from database' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
         }
+        
+        // If Evolution API returned 404, treat as success (instance already gone)
+        if (response.status === 404) {
+          return new Response(
+            JSON.stringify({ 
+              status: 'SUCCESS', 
+              message: 'Instance deleted from database (not found in Evolution API)' 
+            }),
+            { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+        
+        // For other non-ok responses, log but still return success since DB deletion worked
+        if (!response.ok) {
+          console.warn('Evolution API deletion failed but DB deletion succeeded:', response.status);
+        }
+        
         break;
 
       default:

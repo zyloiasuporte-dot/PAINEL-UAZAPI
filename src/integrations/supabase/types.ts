@@ -20,6 +20,7 @@ export type Database = {
           id: string
           instance_name: string
           instance_number: string | null
+          instance_url: string | null
           token: string | null
           updated_at: string
           user_id: string
@@ -29,6 +30,7 @@ export type Database = {
           id?: string
           instance_name: string
           instance_number?: string | null
+          instance_url?: string | null
           token?: string | null
           updated_at?: string
           user_id: string
@@ -38,6 +40,7 @@ export type Database = {
           id?: string
           instance_name?: string
           instance_number?: string | null
+          instance_url?: string | null
           token?: string | null
           updated_at?: string
           user_id?: string

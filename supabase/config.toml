@@ -1,6 +1,6 @@
 project_id = "kfdcmzawiflrojwqjtrg"
 
-[functions.evolution-api]
+[functions.uazapi]
 [functions.get-users]
 [functions.delete-user]
 [functions.create-user]

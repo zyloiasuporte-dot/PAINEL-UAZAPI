@@ -4,18 +4,17 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { InstanceCard } from "@/components/InstanceCard";
-import { CreateInstanceDialog } from "@/components/CreateInstanceDialog";
+import { AddInstanceDialog } from "@/components/AddInstanceDialog";
 import { QRCodeDialog } from "@/components/QRCodeDialog";
 import { Loader2, RefreshCw, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface Instance {
   id: string;
-  name: string;
+  instance_name: string;
+  instance_url: string;
+  token: string;
   connectionStatus: string;
-  number?: string;
-  profileName?: string;
-  profilePicUrl?: string;
 }
 
 const Index = () => {
@@ -84,7 +83,7 @@ const Index = () => {
     
     setIsLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke('evolution-api', {
+      const { data, error } = await supabase.functions.invoke('uazapi', {
         body: { 
           action: 'list',
           userId: user.id
@@ -93,7 +92,17 @@ const Index = () => {
 
       if (error) throw error;
 
-      setInstances(data || []);
+      // Map the response to expected format
+      const mappedInstances = (data || []).map((inst: any) => ({
+        id: inst.id,
+        instance_name: inst.instance_name,
+        instance_url: inst.instance_url,
+        token: inst.token,
+        connectionStatus: inst.connectionStatus || 'close',
+        name: inst.instance_name, // For InstanceCard compatibility
+      }));
+
+      setInstances(mappedInstances);
     } catch (error) {
       console.error('Error fetching instances:', error);
       toast.error('Erro ao carregar instâncias');
@@ -102,43 +111,15 @@ const Index = () => {
     }
   };
 
-  const handleCreateInstance = async (name: string) => {
-    if (!user) return;
-    
-    try {
-      const { data, error } = await supabase.functions.invoke('evolution-api', {
-        body: { 
-          action: 'create',
-          instanceName: name,
-          userId: user.id,
-          qrcode: true
-        }
-      });
-
-      if (error) throw error;
-      
-      if (data.qrcode?.base64) {
-        setQrCodeDialog({
-          open: true,
-          qrCode: data.qrcode.base64,
-          instanceName: name
-        });
-      }
-
-      toast.success('Instância criada com sucesso!');
-      fetchInstances();
-    } catch (error) {
-      console.error('Error creating instance:', error);
-      toast.error('Erro ao criar instância');
-    }
-  };
-
   const handleConnect = async (instanceName: string) => {
+    const instance = instances.find(i => i.instance_name === instanceName);
+    if (!instance) return;
+
     try {
-      const { data, error } = await supabase.functions.invoke('evolution-api', {
+      const { data, error } = await supabase.functions.invoke('uazapi', {
         body: { 
           action: 'connect',
-          instanceName
+          instanceId: instance.id
         }
       });
 
@@ -146,10 +127,12 @@ const Index = () => {
 
       console.log('Connect response:', data);
 
-      if (data.base64) {
+      // UAZAPI returns qrcode in different formats
+      const qrCode = data?.qrcode || data?.base64 || data?.qr;
+      if (qrCode) {
         setQrCodeDialog({
           open: true,
-          qrCode: data.base64,
+          qrCode: qrCode,
           instanceName
         });
       }
@@ -162,11 +145,14 @@ const Index = () => {
   };
 
   const handleDisconnect = async (instanceName: string) => {
+    const instance = instances.find(i => i.instance_name === instanceName);
+    if (!instance) return;
+
     try {
-      const { data, error } = await supabase.functions.invoke('evolution-api', {
+      const { data, error } = await supabase.functions.invoke('uazapi', {
         body: { 
-          action: 'logout',
-          instanceName
+          action: 'disconnect',
+          instanceId: instance.id
         }
       });
 
@@ -182,22 +168,25 @@ const Index = () => {
   };
 
   const handleDelete = async (instanceName: string) => {
+    const instance = instances.find(i => i.instance_name === instanceName);
+    if (!instance) return;
+
     try {
-      const { data, error } = await supabase.functions.invoke('evolution-api', {
+      const { data, error } = await supabase.functions.invoke('uazapi', {
         body: { 
           action: 'delete',
-          instanceName
+          instanceId: instance.id
         }
       });
 
       if (error) throw error;
 
       console.log('Delete response:', data);
-      toast.success('Instância deletada!');
+      toast.success('Instância removida!');
       fetchInstances();
     } catch (error) {
       console.error('Error deleting instance:', error);
-      toast.error('Erro ao deletar instância');
+      toast.error('Erro ao remover instância');
     }
   };
 
@@ -206,7 +195,6 @@ const Index = () => {
   };
 
   const handleLogout = async () => {
-    // Prevent multiple simultaneous logout attempts
     if (isLoggingOut) return;
     
     setIsLoggingOut(true);
@@ -217,7 +205,6 @@ const Index = () => {
     } finally {
       setIsLoggingOut(false);
     }
-    // Don't navigate here - let the useEffect handle it
   };
 
   if (authLoading) {
@@ -268,8 +255,8 @@ const Index = () => {
         <div className="flex items-center justify-between mb-6">
           <div></div>
           <div className="flex gap-2">
-            <CreateInstanceDialog
-              onCreateInstance={handleCreateInstance}
+            <AddInstanceDialog
+              onInstanceAdded={fetchInstances}
               isAdminMode={false}
             />
             <Button
@@ -297,7 +284,7 @@ const Index = () => {
               Nenhuma instância encontrada
             </p>
             <p className="text-sm text-muted-foreground">
-              Clique em "Nova Instância" para criar sua primeira instância
+              Clique em "Adicionar Instância" para vincular uma instância da UAZAPI
             </p>
           </div>
         ) : (
@@ -305,12 +292,16 @@ const Index = () => {
             {instances.map((instance) => (
               <InstanceCard
                 key={instance.id}
-                instance={instance}
+                instance={{
+                  id: instance.id,
+                  name: instance.instance_name,
+                  connectionStatus: instance.connectionStatus,
+                }}
                 onConnect={handleConnect}
                 onDisconnect={handleDisconnect}
                 onDelete={handleDelete}
                 onShowQR={handleShowQR}
-                showDelete={false}
+                showDelete={true}
               />
             ))}
           </div>

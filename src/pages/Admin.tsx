@@ -29,7 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { CreateInstanceDialog } from "@/components/CreateInstanceDialog";
+import { AddInstanceDialog } from "@/components/AddInstanceDialog";
 import { Loader2, LogOut, Trash2, Plus, RefreshCw } from "lucide-react";
 
 interface UserProfile {
@@ -42,6 +42,7 @@ interface UserProfile {
 interface Instance {
   id: string;
   instance_name: string;
+  instance_url: string;
   user_id: string;
   created_at: string;
   connectionStatus?: string;
@@ -55,8 +56,9 @@ export default function Admin() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [instances, setInstances] = useState<Record<string, Instance[]>>({});
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; instanceName: string }>({ 
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; instanceId: string; instanceName: string }>({ 
     open: false, 
+    instanceId: "",
     instanceName: "" 
   });
   const redirectingRef = useRef(false);
@@ -119,42 +121,25 @@ export default function Admin() {
 
       setUsers(usersData || []);
 
-      // Fetch all instances from database
-      const { data: instancesData, error: instancesError } = await supabase
-        .from("instances")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (instancesError) throw instancesError;
-
-      // Fetch status for all instances from Evolution API
-      const { data: evolutionData, error: evolutionError } = await supabase.functions.invoke("evolution-api", {
+      // Fetch all instances with status from UAZAPI
+      const { data: instancesData, error: instancesError } = await supabase.functions.invoke("uazapi", {
         body: { action: "list" }
       });
 
-      if (evolutionError) {
-        console.error("Error fetching Evolution API status:", evolutionError);
+      if (instancesError) {
+        console.error("Error fetching instances:", instancesError);
       }
 
-      // Create a map of instance status from Evolution API
-      const statusMap: Record<string, string> = {};
-      if (evolutionData && Array.isArray(evolutionData)) {
-        evolutionData.forEach((inst: any) => {
-          statusMap[inst.name] = inst.connectionStatus;
-        });
-      }
-
-      // Group instances by user_id and add connection status
+      // Group instances by user_id
       const instancesByUser: Record<string, Instance[]> = {};
-      instancesData.forEach((instance) => {
-        if (!instancesByUser[instance.user_id]) {
-          instancesByUser[instance.user_id] = [];
-        }
-        instancesByUser[instance.user_id].push({
-          ...instance,
-          connectionStatus: statusMap[instance.instance_name] || 'close'
+      if (instancesData && Array.isArray(instancesData)) {
+        instancesData.forEach((instance: Instance) => {
+          if (!instancesByUser[instance.user_id]) {
+            instancesByUser[instance.user_id] = [];
+          }
+          instancesByUser[instance.user_id].push(instance);
         });
-      });
+      }
 
       setInstances(instancesByUser);
     } catch (error) {
@@ -174,11 +159,10 @@ export default function Admin() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
 
-      const response = await supabase.functions.invoke("evolution-api", {
+      const response = await supabase.functions.invoke("uazapi", {
         body: {
           action: "delete",
-          instanceName: deleteDialog.instanceName,
-          userId: session.user.id,
+          instanceId: deleteDialog.instanceId,
         },
       });
 
@@ -189,7 +173,7 @@ export default function Admin() {
         description: "Instância removida com sucesso",
       });
 
-      setDeleteDialog({ open: false, instanceName: "" });
+      setDeleteDialog({ open: false, instanceId: "", instanceName: "" });
       await fetchUsers();
     } catch (error) {
       console.error("Error deleting instance:", error);
@@ -198,7 +182,7 @@ export default function Admin() {
         description: "Não foi possível remover a instância",
         variant: "destructive",
       });
-      setDeleteDialog({ open: false, instanceName: "" });
+      setDeleteDialog({ open: false, instanceId: "", instanceName: "" });
     }
   };
 
@@ -207,7 +191,7 @@ export default function Admin() {
     navigate("/auth");
   };
 
-  const handleInstanceCreated = () => {
+  const handleInstanceAdded = () => {
     setSelectedUserId(null);
     fetchUsers();
   };
@@ -238,10 +222,7 @@ export default function Admin() {
           </div>
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2 w-full md:w-auto">
             <Button
-              onClick={() => {
-                console.log('[Admin] Clicou em "Adicionar Novo Usuário e Instância" - setando selectedUserId para NEW_USER');
-                setSelectedUserId("NEW_USER");
-              }}
+              onClick={() => setSelectedUserId("NEW_USER")}
               className="bg-primary hover:bg-primary/90 w-full md:w-auto"
             >
               <Plus className="h-4 w-4 mr-2" />
@@ -331,7 +312,11 @@ export default function Admin() {
                                   variant="ghost"
                                   className="min-h-[44px] min-w-[44px]"
                                   onClick={() =>
-                                    setDeleteDialog({ open: true, instanceName: instance.instance_name })
+                                    setDeleteDialog({ 
+                                      open: true, 
+                                      instanceId: instance.id,
+                                      instanceName: instance.instance_name 
+                                    })
                                   }
                                 >
                                   <Trash2 className="h-4 w-4 text-destructive" />
@@ -354,15 +339,14 @@ export default function Admin() {
         </Card>
       </div>
 
-      <CreateInstanceDialog
+      <AddInstanceDialog
         open={!!selectedUserId}
         onOpenChange={(open) => {
-          console.log('[Admin] CreateInstanceDialog onOpenChange chamado:', { open, selectedUserId });
           if (!open) {
             setSelectedUserId(null);
           }
         }}
-        onInstanceCreated={handleInstanceCreated}
+        onInstanceAdded={handleInstanceAdded}
         userId={selectedUserId === "NEW_USER" ? undefined : selectedUserId}
         isAdminMode={selectedUserId === "NEW_USER"}
       />

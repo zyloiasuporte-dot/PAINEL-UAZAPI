@@ -91,17 +91,27 @@ serve(async (req) => {
                   instanceName: instance.instance_name,
                   instanceUrl: instance.instance_url,
                   apiInstanceName: statusData?.instance?.name,
-                  status: statusData?.instance?.status,
+                  instanceStatus: statusData?.instance?.status,
                   connected: statusData?.status?.connected,
                   loggedIn: statusData?.status?.loggedIn,
                 });
                 
-                // UAZAPI returns status in multiple formats
-                const isConnected = 
-                  statusData?.status?.connected === true || 
-                  statusData?.status?.loggedIn === true ||
-                  statusData?.instance?.status === 'connected' ||
-                  statusData?.connected === true;
+                // UAZAPI status logic:
+                // - loggedIn: true = WhatsApp session active (CONNECTED)
+                // - instance.status === 'connected' = WhatsApp session active (CONNECTED)
+                // - instance.status === 'connecting' = waiting for QR scan (NOT CONNECTED)
+                // - connected: true = websocket connected, but may not be logged in
+                
+                const instanceStatus = statusData?.instance?.status;
+                const isLoggedIn = statusData?.status?.loggedIn === true;
+                
+                // Only consider connected if logged in OR status is explicitly 'connected'
+                const isConnected = isLoggedIn || instanceStatus === 'connected';
+                
+                // Return 'connecting' state for QR waiting
+                if (instanceStatus === 'connecting' && !isLoggedIn) {
+                  return { ...instance, connectionStatus: 'connecting' };
+                }
                   
                 return { ...instance, connectionStatus: isConnected ? 'open' : 'close' };
               }

@@ -368,21 +368,9 @@ serve(async (req) => {
           );
         }
 
-        // Optionally delete from UAZAPI (if instance has URL and token)
-        if (instance.instance_url && instance.token) {
-          try {
-            const response = await fetch(`${instance.instance_url}/instance`, {
-              method: 'DELETE',
-              headers: {
-                'Accept': 'application/json',
-                'token': instance.token,
-              },
-            });
-            console.log('UAZAPI delete response:', response.status);
-          } catch (error) {
-            console.warn('Error deleting from UAZAPI (ignored):', error);
-          }
-        }
+      // NOTE: We only remove from local database, NOT from UAZAPI
+      // This allows the instance to be reconnected later without recreating it in UAZAPI
+      console.log('Instance removed from database (UAZAPI instance preserved):', instance.instance_name);
 
         return new Response(
           JSON.stringify({ success: true, message: 'Instance deleted' }),

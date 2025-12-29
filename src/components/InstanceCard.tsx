@@ -46,6 +46,7 @@ export const InstanceCard = ({
   const instanceName = instance.name;
   const status = instance.connectionStatus;
   const isConnected = status === 'open';
+  const isConnecting = status === 'connecting';
 
   const handleConnect = async () => {
     setIsLoading(true);
@@ -85,11 +86,19 @@ export const InstanceCard = ({
             </CardDescription>
           </div>
           <Badge 
-            variant={isConnected ? "default" : "secondary"}
-            className={isConnected ? "bg-success text-success-foreground" : ""}
+            variant={isConnected ? "default" : isConnecting ? "outline" : "secondary"}
+            className={
+              isConnected 
+                ? "bg-success text-success-foreground" 
+                : isConnecting 
+                  ? "border-amber-500 text-amber-600 bg-amber-50" 
+                  : ""
+            }
           >
             {isConnected ? (
               <><Wifi className="w-3 h-3 mr-1" /> Conectado</>
+            ) : isConnecting ? (
+              <><RefreshCw className="w-3 h-3 mr-1 animate-spin" /> Conectando</>
             ) : (
               <><WifiOff className="w-3 h-3 mr-1" /> Desconectado</>
             )}
@@ -98,22 +107,7 @@ export const InstanceCard = ({
       </CardHeader>
       <CardContent>
         <div className="flex flex-wrap gap-2">
-          {!isConnected ? (
-            <Button
-              onClick={handleConnect}
-              disabled={isLoading}
-              size="sm"
-              variant="default"
-              className="bg-success hover:bg-success/90"
-            >
-              {isLoading ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <Wifi className="w-4 h-4 mr-2" />
-              )}
-              Conectar
-            </Button>
-          ) : (
+          {isConnected ? (
             <Button
               onClick={() => setShowDisconnectDialog(true)}
               disabled={isLoading}
@@ -126,6 +120,21 @@ export const InstanceCard = ({
                 <WifiOff className="w-4 h-4 mr-2" />
               )}
               Desconectar
+            </Button>
+          ) : (
+            <Button
+              onClick={handleConnect}
+              disabled={isLoading}
+              size="sm"
+              variant="default"
+              className="bg-success hover:bg-success/90"
+            >
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Wifi className="w-4 h-4 mr-2" />
+              )}
+              {isConnecting ? 'Ver QR Code' : 'Conectar'}
             </Button>
           )}
           <Button

@@ -73,8 +73,8 @@ export default function Admin() {
       return;
     }
 
-    // Wait for role to be determined
-    if (session && role === null) return;
+    // Wait for role to be loaded
+    if (session && !role) return;
 
     if (session && role === "client" && !redirectingRef.current) {
       redirectingRef.current = true;
@@ -196,7 +196,7 @@ export default function Admin() {
     fetchUsers();
   };
 
-  if (authLoading || roleLoading || (session && !role)) {
+  if (authLoading || roleLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

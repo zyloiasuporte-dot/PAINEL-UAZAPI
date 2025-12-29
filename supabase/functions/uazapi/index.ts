@@ -68,10 +68,13 @@ serve(async (req) => {
         const instancesWithStatus = await Promise.all(
           (instances || []).map(async (instance) => {
             if (!instance.instance_url || !instance.token) {
+              console.log(`Instance ${instance.instance_name}: Missing URL or token`);
               return { ...instance, connectionStatus: 'unknown' };
             }
 
             try {
+              console.log(`Fetching status for ${instance.instance_name} from ${instance.instance_url}`);
+              
               const statusResponse = await fetch(`${instance.instance_url}/instance/status`, {
                 method: 'GET',
                 headers: {
@@ -82,13 +85,27 @@ serve(async (req) => {
 
               if (statusResponse.ok) {
                 const statusData = await statusResponse.json();
-                console.log(`Status for ${instance.instance_name}:`, statusData);
-                // UAZAPI returns status in the response
-          const isConnected = statusData?.status?.connected === true || 
-                             statusData?.instance?.status === 'connected' ||
-                             statusData?.connected === true;
+                
+                // Log detalhado para debug
+                console.log(`Status response for ${instance.instance_name}:`, {
+                  instanceName: instance.instance_name,
+                  instanceUrl: instance.instance_url,
+                  apiInstanceName: statusData?.instance?.name,
+                  status: statusData?.instance?.status,
+                  connected: statusData?.status?.connected,
+                  loggedIn: statusData?.status?.loggedIn,
+                });
+                
+                // UAZAPI returns status in multiple formats
+                const isConnected = 
+                  statusData?.status?.connected === true || 
+                  statusData?.status?.loggedIn === true ||
+                  statusData?.instance?.status === 'connected' ||
+                  statusData?.connected === true;
+                  
                 return { ...instance, connectionStatus: isConnected ? 'open' : 'close' };
               }
+              console.log(`Status request failed for ${instance.instance_name}: ${statusResponse.status}`);
               return { ...instance, connectionStatus: 'close' };
             } catch (error) {
               console.error(`Error fetching status for ${instance.instance_name}:`, error);

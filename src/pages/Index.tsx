@@ -19,7 +19,7 @@ interface Instance {
 
 const Index = () => {
   const navigate = useNavigate();
-  const { user, session, role, loading: authLoading } = useAuth();
+  const { user, session, role, loading: authLoading, roleLoading } = useAuth();
   const [instances, setInstances] = useState<Instance[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -29,7 +29,7 @@ const Index = () => {
   useEffect(() => {
     let mounted = true;
     
-    if (authLoading) return;
+    if (authLoading || roleLoading) return;
     
     if (!session && mounted) {
       navigate("/auth", { replace: true });
@@ -207,7 +207,7 @@ const Index = () => {
     }
   };
 
-  if (authLoading) {
+  if (authLoading || roleLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

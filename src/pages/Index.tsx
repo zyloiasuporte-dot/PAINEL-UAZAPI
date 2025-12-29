@@ -36,6 +36,9 @@ const Index = () => {
       return;
     }
     
+    // Aguardar role carregar antes de decidir redirecionamento
+    if (session && role === null) return;
+    
     // Redirect admins to admin panel
     if (role === 'admin' && mounted) {
       navigate("/admin", { replace: true });
@@ -127,17 +130,21 @@ const Index = () => {
 
       console.log('Connect response:', data);
 
-      // UAZAPI returns qrcode in different formats
-      const qrCode = data?.qrcode || data?.base64 || data?.qr;
+      // UAZAPI retorna qrcode em diferentes formatos - verificar estrutura aninhada
+      const qrCode = data?.instance?.qrcode || data?.qrcode || data?.base64 || data?.qr;
+      
       if (qrCode) {
         setQrCodeDialog({
           open: true,
           qrCode: qrCode,
           instanceName
         });
+        toast.success('QR Code gerado!');
+      } else if (data?.status?.connected || data?.instance?.status === 'connected' || data?.connected) {
+        toast.info('Instância já está conectada!');
+      } else {
+        toast.warning('QR Code não disponível. Tente novamente.');
       }
-
-      toast.success('QR Code gerado!');
     } catch (error) {
       console.error('Error connecting instance:', error);
       toast.error('Erro ao conectar instância');
@@ -207,7 +214,7 @@ const Index = () => {
     }
   };
 
-  if (authLoading || roleLoading) {
+  if (authLoading || roleLoading || (session && role === null)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

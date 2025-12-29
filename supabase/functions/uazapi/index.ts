@@ -84,7 +84,9 @@ serve(async (req) => {
                 const statusData = await statusResponse.json();
                 console.log(`Status for ${instance.instance_name}:`, statusData);
                 // UAZAPI returns status in the response
-                const isConnected = statusData?.connected === true || statusData?.status === 'connected';
+          const isConnected = statusData?.status?.connected === true || 
+                             statusData?.instance?.status === 'connected' ||
+                             statusData?.connected === true;
                 return { ...instance, connectionStatus: isConnected ? 'open' : 'close' };
               }
               return { ...instance, connectionStatus: 'close' };
@@ -318,7 +320,7 @@ serve(async (req) => {
         }
 
         // Check authorization
-        if (userRole !== 'admin' && instance.user_id !== authenticatedUserId) {
+        if (userRole !== 'admin') {
           return new Response(
             JSON.stringify({ error: 'Unauthorized' }),
             { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

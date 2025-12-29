@@ -301,7 +301,7 @@ const Index = () => {
                 onDisconnect={handleDisconnect}
                 onDelete={handleDelete}
                 onShowQR={handleShowQR}
-                showDelete={true}
+                showDelete={false}
               />
             ))}
           </div>

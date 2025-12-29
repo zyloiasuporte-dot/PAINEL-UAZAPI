@@ -37,7 +37,7 @@ const Index = () => {
     }
     
     // Aguardar role carregar antes de decidir redirecionamento
-    if (session && role === null) return;
+    if (session && !role) return;
     
     // Redirect admins to admin panel
     if (role === 'admin' && mounted) {
@@ -214,7 +214,7 @@ const Index = () => {
     }
   };
 
-  if (authLoading || roleLoading || (session && role === null)) {
+  if (authLoading || roleLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

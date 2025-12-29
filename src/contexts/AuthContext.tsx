@@ -45,11 +45,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           _user_id: userId,
         });
 
-        if (mounted && !error && data) {
-          setRole(data as UserRole);
+        if (mounted) {
+          if (error) {
+            console.error("Error fetching role:", error);
+            setRole('client'); // Fallback seguro
+          } else {
+            setRole((data as UserRole) || 'client'); // Se null, assume client
+          }
         }
       } catch (err) {
         console.error("Error fetching role:", err);
+        if (mounted) {
+          setRole('client'); // Fallback seguro
+        }
       } finally {
         if (mounted) {
           setRoleLoading(false);

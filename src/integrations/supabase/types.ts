@@ -14,6 +14,44 @@ export type Database = {
   }
   public: {
     Tables: {
+      contact_labels: {
+        Row: {
+          created_at: string
+          id: string
+          instance_id: string
+          label_id: string
+          label_name: string
+          phone_number: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          instance_id: string
+          label_id: string
+          label_name: string
+          phone_number: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          instance_id?: string
+          label_id?: string
+          label_name?: string
+          phone_number?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_labels_instance_id_fkey"
+            columns: ["instance_id"]
+            isOneToOne: false
+            referencedRelation: "instances"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       instances: {
         Row: {
           created_at: string

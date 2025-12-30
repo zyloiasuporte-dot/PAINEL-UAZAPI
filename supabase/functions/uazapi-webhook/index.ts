@@ -24,11 +24,11 @@ serve(async (req) => {
     const event = payload.EventType || payload.event;
     const instanceName = payload.instanceName || payload.instance;
     
-    // Find the instance by name in our database
+    // Find the instance by name in our database (case-insensitive)
     const { data: instance, error: instanceError } = await supabase
       .from('instances')
       .select('id, instance_url, token')
-      .eq('instance_name', instanceName)
+      .ilike('instance_name', instanceName)
       .maybeSingle();
 
     if (instanceError) {

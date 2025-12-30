@@ -6,9 +6,10 @@ import { toast } from "sonner";
 import { InstanceCard } from "@/components/InstanceCard";
 import { AddInstanceDialog } from "@/components/AddInstanceDialog";
 import { QRCodeDialog } from "@/components/QRCodeDialog";
-import { Loader2, RefreshCw, LogOut } from "lucide-react";
+import { LabelsManager } from "@/components/LabelsManager";
+import { Loader2, RefreshCw, LogOut, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 interface Instance {
   id: string;
   instance_name: string;
@@ -295,23 +296,47 @@ const Index = () => {
             </p>
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {instances.map((instance) => (
-              <InstanceCard
-                key={instance.id}
-                instance={{
-                  id: instance.id,
-                  name: instance.instance_name,
-                  connectionStatus: instance.connectionStatus,
-                }}
-                onConnect={handleConnect}
-                onDisconnect={handleDisconnect}
-                onDelete={handleDelete}
-                onShowQR={handleShowQR}
-                showDelete={false}
-              />
-            ))}
-          </div>
+          <Tabs defaultValue="instances" className="w-full">
+            <TabsList className="mb-4">
+              <TabsTrigger value="instances">Instâncias</TabsTrigger>
+              <TabsTrigger value="labels" className="flex items-center gap-2">
+                <Tag className="h-4 w-4" />
+                Etiquetas
+              </TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="instances">
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {instances.map((instance) => (
+                  <InstanceCard
+                    key={instance.id}
+                    instance={{
+                      id: instance.id,
+                      name: instance.instance_name,
+                      connectionStatus: instance.connectionStatus,
+                    }}
+                    onConnect={handleConnect}
+                    onDisconnect={handleDisconnect}
+                    onDelete={handleDelete}
+                    onShowQR={handleShowQR}
+                    showDelete={false}
+                  />
+                ))}
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="labels">
+              <div className="space-y-4">
+                {instances.map((instance) => (
+                  <LabelsManager
+                    key={instance.id}
+                    instanceId={instance.id}
+                    instanceName={instance.instance_name}
+                  />
+                ))}
+              </div>
+            </TabsContent>
+          </Tabs>
         )}
 
         <QRCodeDialog

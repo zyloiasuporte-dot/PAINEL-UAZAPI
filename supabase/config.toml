@@ -1,6 +1,8 @@
 project_id = "kfdcmzawiflrojwqjtrg"
 
 [functions.uazapi]
+[functions.uazapi-webhook]
+verify_jwt = false
 [functions.get-users]
 [functions.delete-user]
 [functions.create-user]

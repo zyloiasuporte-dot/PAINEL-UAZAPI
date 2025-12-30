@@ -378,6 +378,303 @@ serve(async (req) => {
         );
       }
 
+      case 'list-labels': {
+        // List all labels available in UAZAPI for an instance
+        if (!instanceId) {
+          return new Response(
+            JSON.stringify({ error: 'instanceId is required' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const { data: instance, error: fetchError } = await supabase
+          .from('instances')
+          .select('*')
+          .eq('id', instanceId)
+          .single();
+
+        if (fetchError || !instance) {
+          return new Response(
+            JSON.stringify({ error: 'Instance not found' }),
+            { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        try {
+          const response = await fetch(`${instance.instance_url}/labels`, {
+            method: 'GET',
+            headers: {
+              'Accept': 'application/json',
+              'token': instance.token,
+            },
+          });
+
+          const data = await response.json();
+          console.log('UAZAPI list-labels response:', data);
+
+          return new Response(
+            JSON.stringify(data),
+            { status: response.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        } catch (error) {
+          console.error('Error listing labels from UAZAPI:', error);
+          return new Response(
+            JSON.stringify({ error: 'Failed to list labels from UAZAPI' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+      }
+
+      case 'add-label': {
+        // Add a label to a contact
+        const { phoneNumber, labelId, labelName } = await req.json().catch(() => ({}));
+        
+        if (!instanceId || !phoneNumber || !labelId) {
+          return new Response(
+            JSON.stringify({ error: 'instanceId, phoneNumber and labelId are required' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const { data: instance, error: fetchError } = await supabase
+          .from('instances')
+          .select('*')
+          .eq('id', instanceId)
+          .single();
+
+        if (fetchError || !instance) {
+          return new Response(
+            JSON.stringify({ error: 'Instance not found' }),
+            { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        // Call UAZAPI to add label
+        try {
+          const response = await fetch(`${instance.instance_url}/labels/add`, {
+            method: 'POST',
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'token': instance.token,
+            },
+            body: JSON.stringify({
+              chatId: phoneNumber.includes('@') ? phoneNumber : `${phoneNumber}@s.whatsapp.net`,
+              labelId: labelId,
+            }),
+          });
+
+          const data = await response.json();
+          console.log('UAZAPI add-label response:', data);
+
+          // If successful, also save locally
+          if (response.ok) {
+            const { error: upsertError } = await supabase
+              .from('contact_labels')
+              .upsert({
+                instance_id: instanceId,
+                phone_number: phoneNumber.replace('@s.whatsapp.net', '').replace('@c.us', ''),
+                label_id: String(labelId),
+                label_name: labelName || `Label ${labelId}`,
+                updated_at: new Date().toISOString(),
+              }, {
+                onConflict: 'instance_id,phone_number,label_id'
+              });
+
+            if (upsertError) {
+              console.error('Error saving label locally:', upsertError);
+            }
+          }
+
+          return new Response(
+            JSON.stringify(data),
+            { status: response.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        } catch (error) {
+          console.error('Error adding label in UAZAPI:', error);
+          return new Response(
+            JSON.stringify({ error: 'Failed to add label in UAZAPI' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+      }
+
+      case 'remove-label': {
+        // Remove a label from a contact
+        const { phoneNumber, labelId } = await req.json().catch(() => ({}));
+        
+        if (!instanceId || !phoneNumber || !labelId) {
+          return new Response(
+            JSON.stringify({ error: 'instanceId, phoneNumber and labelId are required' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const { data: instance, error: fetchError } = await supabase
+          .from('instances')
+          .select('*')
+          .eq('id', instanceId)
+          .single();
+
+        if (fetchError || !instance) {
+          return new Response(
+            JSON.stringify({ error: 'Instance not found' }),
+            { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        // Call UAZAPI to remove label
+        try {
+          const response = await fetch(`${instance.instance_url}/labels/remove`, {
+            method: 'POST',
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'token': instance.token,
+            },
+            body: JSON.stringify({
+              chatId: phoneNumber.includes('@') ? phoneNumber : `${phoneNumber}@s.whatsapp.net`,
+              labelId: labelId,
+            }),
+          });
+
+          const data = await response.json();
+          console.log('UAZAPI remove-label response:', data);
+
+          // If successful, also remove locally
+          if (response.ok) {
+            const { error: deleteError } = await supabase
+              .from('contact_labels')
+              .delete()
+              .eq('instance_id', instanceId)
+              .eq('phone_number', phoneNumber.replace('@s.whatsapp.net', '').replace('@c.us', ''))
+              .eq('label_id', String(labelId));
+
+            if (deleteError) {
+              console.error('Error removing label locally:', deleteError);
+            }
+          }
+
+          return new Response(
+            JSON.stringify(data),
+            { status: response.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        } catch (error) {
+          console.error('Error removing label in UAZAPI:', error);
+          return new Response(
+            JSON.stringify({ error: 'Failed to remove label in UAZAPI' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+      }
+
+      case 'get-contact-labels': {
+        // Get labels for a specific contact from local database
+        const { phoneNumber } = await req.json().catch(() => ({}));
+        
+        if (!instanceId || !phoneNumber) {
+          return new Response(
+            JSON.stringify({ error: 'instanceId and phoneNumber are required' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const cleanPhone = phoneNumber.replace('@s.whatsapp.net', '').replace('@c.us', '');
+
+        const { data: labels, error: fetchError } = await supabase
+          .from('contact_labels')
+          .select('*')
+          .eq('instance_id', instanceId)
+          .eq('phone_number', cleanPhone);
+
+        if (fetchError) {
+          console.error('Error fetching contact labels:', fetchError);
+          return new Response(
+            JSON.stringify({ error: 'Failed to fetch labels' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        return new Response(
+          JSON.stringify({ labels: labels || [] }),
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      case 'get-instance-labels': {
+        // Get all labeled contacts for an instance
+        if (!instanceId) {
+          return new Response(
+            JSON.stringify({ error: 'instanceId is required' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const { data: labels, error: fetchError } = await supabase
+          .from('contact_labels')
+          .select('*')
+          .eq('instance_id', instanceId)
+          .order('created_at', { ascending: false });
+
+        if (fetchError) {
+          console.error('Error fetching instance labels:', fetchError);
+          return new Response(
+            JSON.stringify({ error: 'Failed to fetch labels' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        return new Response(
+          JSON.stringify({ labels: labels || [] }),
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      case 'check-label': {
+        // Check if a contact has a specific label (for AI to use)
+        const { phoneNumber, labelName } = await req.json().catch(() => ({}));
+        
+        if (!instanceId || !phoneNumber) {
+          return new Response(
+            JSON.stringify({ error: 'instanceId and phoneNumber are required' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const cleanPhone = phoneNumber.replace('@s.whatsapp.net', '').replace('@c.us', '');
+
+        let query = supabase
+          .from('contact_labels')
+          .select('*')
+          .eq('instance_id', instanceId)
+          .eq('phone_number', cleanPhone);
+
+        if (labelName) {
+          query = query.ilike('label_name', `%${labelName}%`);
+        }
+
+        const { data: labels, error: fetchError } = await query;
+
+        if (fetchError) {
+          console.error('Error checking label:', fetchError);
+          return new Response(
+            JSON.stringify({ error: 'Failed to check label' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const hasLabel = (labels?.length || 0) > 0;
+
+        return new Response(
+          JSON.stringify({ 
+            hasLabel, 
+            labels: labels || [],
+            shouldStopAI: labelName ? hasLabel : false 
+          }),
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
       default:
         return new Response(
           JSON.stringify({ error: 'Invalid action' }),

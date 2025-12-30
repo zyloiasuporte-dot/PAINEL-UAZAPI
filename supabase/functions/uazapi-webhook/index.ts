@@ -20,8 +20,9 @@ serve(async (req) => {
     const payload = await req.json();
     console.log('UAZAPI Webhook received:', JSON.stringify(payload, null, 2));
 
-    const event = payload.event;
-    const instanceName = payload.instance;
+    // UAZAPI sends EventType and instanceName (not event and instance)
+    const event = payload.EventType || payload.event;
+    const instanceName = payload.instanceName || payload.instance;
     
     // Find the instance by name in our database
     const { data: instance, error: instanceError } = await supabase
@@ -46,54 +47,61 @@ serve(async (req) => {
       );
     }
 
-    // Handle label events
-    if (event === 'labels.chat.added' || event === 'label.association') {
-      // Label was added to a chat/contact
-      const data = payload.data;
-      const phoneNumber = data.chatId || data.remoteJid || data.phone;
-      const labelId = data.labelId || data.id;
-      const labelName = data.labelName || data.name || `Label ${labelId}`;
+    // Handle label events - UAZAPI sends 'chat_labels' event with all current labels
+    if (event === 'chat_labels') {
+      const chat = payload.chat;
+      const phoneNumber = chat?.wa_chatid || chat?.phone;
+      const waLabels = chat?.wa_label || [];
 
-      if (!phoneNumber || !labelId) {
-        console.log('Missing phone or labelId in webhook data:', data);
+      if (!phoneNumber) {
+        console.log('Missing phone in webhook data:', chat);
         return new Response(
-          JSON.stringify({ error: 'Missing required data' }),
+          JSON.stringify({ error: 'Missing phone number' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
 
       // Clean phone number (remove @s.whatsapp.net if present)
-      const cleanPhone = phoneNumber.replace('@s.whatsapp.net', '').replace('@c.us', '');
+      const cleanPhone = phoneNumber.replace('@s.whatsapp.net', '').replace('@c.us', '').replace(/[^0-9]/g, '');
 
-      // Upsert the label assignment
-      const { error: upsertError } = await supabase
+      // Delete existing labels for this contact first
+      await supabase
         .from('contact_labels')
-        .upsert({
-          instance_id: instance.id,
-          phone_number: cleanPhone,
-          label_id: String(labelId),
-          label_name: labelName,
-          updated_at: new Date().toISOString(),
-        }, {
-          onConflict: 'instance_id,phone_number,label_id'
-        });
+        .delete()
+        .eq('instance_id', instance.id)
+        .eq('phone_number', cleanPhone);
 
-      if (upsertError) {
-        console.error('Error upserting label:', upsertError);
-        return new Response(
-          JSON.stringify({ error: 'Failed to save label' }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+      // Extract unique label IDs from wa_label array (format: "owner:labelId")
+      const uniqueLabelIds = [...new Set(waLabels.map((l: string) => l.split(':')[1]))];
+
+      // Insert new labels
+      for (const labelId of uniqueLabelIds) {
+        const { error: upsertError } = await supabase
+          .from('contact_labels')
+          .upsert({
+            instance_id: instance.id,
+            phone_number: cleanPhone,
+            label_id: String(labelId),
+            label_name: `Label ${labelId}`,
+            updated_at: new Date().toISOString(),
+          }, {
+            onConflict: 'instance_id,phone_number,label_id'
+          });
+
+        if (upsertError) {
+          console.error('Error upserting label:', upsertError);
+        }
       }
 
-      console.log('Label added:', { instanceName, cleanPhone, labelId, labelName });
+      console.log('Labels synced:', { instanceName, cleanPhone, labelIds: uniqueLabelIds });
       return new Response(
-        JSON.stringify({ success: true, action: 'label_added' }),
+        JSON.stringify({ success: true, action: 'labels_synced', count: uniqueLabelIds.length }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    if (event === 'labels.chat.removed' || event === 'label.disassociation') {
+    // Handle legacy label events
+    if (event === 'labels.chat.added' || event === 'label.association') {
       // Label was removed from a chat/contact
       const data = payload.data;
       const phoneNumber = data.chatId || data.remoteJid || data.phone;
